@@ -151,7 +151,6 @@ async function getUser(env, uid) {
 async function putUser(env, uid, u) { await env.DB.put('u:' + uid, JSON.stringify(u)); }
 function rollDay(u) { const d = dayKey(); if (u.day !== d) { u.day = d; u.dayAds = 0; u.dayGems = 0; } }
 
-/** Xác thực initData theo tài liệu Telegram Mini Apps (HMAC-SHA256 với bot token). */
 // Kiểm tra initData bằng chữ ký công khai của Telegram (Ed25519) — không cần BOT_TOKEN.
 // Nếu có BOT_TOKEN thì kiểm tra thêm kiểu HMAC cũ làm dự phòng.
 const TG_PUBKEY = 'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
