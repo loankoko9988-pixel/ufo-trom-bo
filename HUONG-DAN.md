@@ -203,3 +203,6 @@ Reward URL trên AdsGram: `https://ufo-trom-bo.loankoko9988.workers.dev/adsgram?
 4. Từ chối (Ngọc tự hoàn lại cho người chơi): `.../admin/mark?key=<ADMIN_KEY>&id=<id>&status=rejected`
 
 Không chia sẻ ADMIN_KEY cho ai. Nếu lộ, đổi giá trị ở Cloudflare là xong.
+
+### Trang quản trị
+`https://ufo-trom-bo.loankoko9988.workers.dev/admin?key=<ADMIN_KEY>` — thống kê người chơi, lãi/lỗ, duyệt rút TON bằng nút bấm, dung lượng dữ liệu.
