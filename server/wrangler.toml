@@ -1,0 +1,8 @@
+name = "ufo-trom-bo"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Tạo KV namespace tên "ufo-db" trong Cloudflare rồi dán id vào đây (nếu deploy bằng wrangler)
+[[kv_namespaces]]
+binding = "DB"
+id = "DAN_ID_KV_VAO_DAY"

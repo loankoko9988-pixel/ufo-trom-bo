@@ -248,10 +248,9 @@ const CONFIG={
  FREE_DAILY_GEMS:1,            // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
  STEAL_GEM_RATE:.02,           // Ngọc mỗi con = 0,02 × √(giá loài × Chợ đêm) × hệ số map
  DAILY_GEM_ADS:60,             // số QC/ngày mở thêm hạn mức Ngọc (QC sau đó vẫn cho thưởng coin)
- WITHDRAW_URL:'',              // API máy chủ nhận yêu cầu rút TON (POST). Trống = chưa bật rút
+ API_URL:'',                   // địa chỉ máy chủ Cloudflare Worker (vd 'https://ufo-trom-bo.xxx.workers.dev'). Trống = chạy offline, chưa rút được
  BOT_USERNAME:'UfoTromBoBot',            // tên bot, không có @ (vd 'UfoTromBoBot') — dùng để tạo link mời
  APP_SHORT_NAME:'',            // short name nếu tạo bằng /newapp; trống = dùng Main Mini App của bot (t.me/bot?startapp=)
- REF_COUNT_URL:'',             // API máy chủ trả {invites:n} — số bạn mời đã hợp lệ (POST initData)
  REF_WELCOME_COINS:500,        // quà coin cho người được mời ở lần mở đầu tiên
  REF_QUALIFY_ADS:10,           // bạn được mời phải xem đủ 10 QC mới được tính (máy chủ kiểm tra)
  // --- BUFF ---
@@ -283,7 +282,7 @@ let adBusy=false;
 function demoAd(){return new Promise(res=>{const el=$('#adscreen');let n=5;$('#adCount').textContent=n;el.classList.add('open');const iv=setInterval(()=>{n--;$('#adCount').textContent=Math.max(0,n);if(n<=0){done(true)}},1000);function done(ok){clearInterval(iv);el.classList.remove('open');$('#adSkip').onclick=null;res(ok)}$('#adSkip').onclick=()=>done(false)})}
 async function showAd(){if(adBusy)return false;adBusy=true;paused=true;refreshUI();let ok=false;
  initAds();try{if(adCtl){const r=await adCtl.show();ok=r?.done!==false}else if(!inTG)ok=await demoAd();else{toast('Quảng cáo chưa sẵn sàng, thử lại sau.');adBusy=false;paused=false;last=performance.now();refreshUI();return false}}catch{ok=false}
- adBusy=false;paused=false;last=performance.now();if(ok){rollDay();S.dst.ads++;grantGems()}else toast('Chưa xem hết quảng cáo, chưa nhận thưởng.');refreshUI();return ok}
+ adBusy=false;paused=false;last=performance.now();if(ok){rollDay();S.dst.ads++;if(API()){float(180,G-200,'Đang mở thêm Ngọc…','#9fe3f5',9);setTimeout(syncState,2500);setTimeout(syncState,9000)}else grantGems()}else toast('Chưa xem hết quảng cáo, chưa nhận thưởng.');refreshUI();return ok}
 
 /* ===== DỮ LIỆU ===== */
 const $=s=>document.querySelector(s);
@@ -361,7 +360,11 @@ const today=()=>{const d=new Date(NOW());return d.getFullYear()+'-'+(d.getMonth(
 const gemPerAd=()=>Math.floor(CONFIG.AD_CPM_USD/1000*CONFIG.PAYOUT_SHARE/CONFIG.TON_USD*CONFIG.GEM_PER_TON*100)/100; // 50% doanh thu, quy ra Ngọc theo giá TON
 function rollDay(){const d=today();if(S.day!==d){S.day=d;S.dayAds=0;S.dayGems=0;S.dst={ads:0,steal:0,ups:0,share:0};S.claimD={};capWarned=false}}
 let capWarned=false,fullWarned=false;
-const gemRoom=()=>{rollDay();return Math.max(0,CONFIG.FREE_DAILY_GEMS+S.dayAds*gemPerAd()-S.dayGems)};
+const API=()=>!!(CONFIG.API_URL&&inTG);let srvQuota=0,srvRefClaimed={};
+async function api(path,body={}){const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,...body})});const j=await r.json().catch(()=>({ok:false}));if(r.status===401)toast(j.message||'Phiên hết hạn, hãy mở lại game.');return j}
+function applySrv(j){if(!j||!j.ok)return;if(Number.isFinite(j.gems))S.gems=j.gems;if(Number.isFinite(j.quota))srvQuota=j.quota;if(Number.isInteger(j.invites))S.invites=j.invites;if(j.refClaimed)srvRefClaimed=j.refClaimed;if(Number.isFinite(j.dayAds))S.dayAds=j.dayAds;save();refreshHUD()}
+async function syncState(){if(!API())return;try{applySrv(await api('state'))}catch{}}
+const gemRoom=()=>{rollDay();if(API())return Math.max(0,Math.round((srvQuota-S.store)*100)/100);return Math.max(0,CONFIG.FREE_DAILY_GEMS+S.dayAds*gemPerAd()-S.dayGems)};
 function grantGems(){rollDay();if(S.dayAds>=CONFIG.DAILY_GEM_ADS)return;const g=gemPerAd();S.dayAds++;capWarned=false;float(180,G-200,'UFO trộm thêm được '+fmtG(g)+' Ngọc','#9fe3f5',9);save()}
 function fmt(n){n=Math.floor(n);if(n<1000)return String(n);const u=['K','M','B','T','Qa'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):Math.floor(n))+u[i]}
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -557,15 +560,15 @@ function wdCalc(){const min=CONFIG.MIN_WITHDRAW_GEMS,n=Math.floor(Number($('#wdA
  $('#wdFee').textContent=fee.toLocaleString('vi-VN')+' Ngọc';$('#wdNet').textContent=toTon(Math.max(0,net)).toFixed(4)+' TON';$('#tonSend').disabled=!ok;
  $('#tonSend').textContent=S.gems<min?'CẦN '+min.toLocaleString('vi-VN')+' NGỌC ĐỂ RÚT':n<min?'NHẬP TỐI THIỂU '+min.toLocaleString('vi-VN')+' NGỌC':n>S.gems?'VƯỢT SỐ DƯ':'RÚT '+n.toLocaleString('vi-VN')+' NGỌC → '+toTon(net).toFixed(4)+' TON';return {n,fee,net,ok}}
 $('#wdAmt').addEventListener('input',wdCalc);$('#wdMax').onclick=()=>{$('#wdAmt').value=Math.floor(S.gems);wdCalc()};
-function swapGems(n){n=Math.min(Math.floor(n),Math.floor(S.gems));if(n<1)return;const c=n*swapRate();S.gems=Math.round((S.gems-n)*100)/100;S.swapped+=n;earn(c,false);haptic('medium');toast('Đã đổi '+n+' Ngọc → '+fmt(c)+' coin');save();refreshWallet();refreshUI()}
+async function swapGems(n){n=Math.min(Math.floor(n),Math.floor(S.gems));if(n<1)return;const c=n*swapRate();if(API()){try{const j=await api('swap',{amount:n});if(!j.ok){toast(j.message||'Không đổi được.');return}applySrv(j)}catch{toast('Không kết nối được máy chủ.');return}}else S.gems=Math.round((S.gems-n)*100)/100;S.swapped+=n;earn(c,false);haptic('medium');toast('Đã đổi '+n+' Ngọc → '+fmt(c)+' coin');save();refreshWallet();refreshUI()}
 $('#sw50').onclick=()=>swapGems(1);$('#sw500').onclick=()=>swapGems(10);$('#swAll').onclick=()=>swapGems(S.gems);
 $('#gemBtn').onclick=()=>{if(!$('#tonAddr').value)$('#tonAddr').value=S.tonAddr||'';$('#tonErr').textContent='';refreshWallet();$('#wallet').classList.add('open')};$('#walClose').onclick=()=>$('#wallet').classList.remove('open');
 const TON_RE=/^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$|^-?[01]:[0-9a-fA-F]{64}$/;
 $('#tonSend').onclick=async()=>{const addr=$('#tonAddr').value.trim(),memo=$('#tonMemo').value.trim().slice(0,120),{n,fee,net,ok}=wdCalc();
  if(!ok){$('#tonErr').textContent=n<CONFIG.MIN_WITHDRAW_GEMS?'Rút tối thiểu '+CONFIG.MIN_WITHDRAW_GEMS.toLocaleString('vi-VN')+' Ngọc.':'Số Ngọc vượt quá số dư.';return}if(!TON_RE.test(addr)){$('#tonErr').textContent='Địa chỉ ví TON không hợp lệ.';return}
- S.tonAddr=addr;save();if(!CONFIG.WITHDRAW_URL){$('#tonErr').textContent='Chưa kết nối máy chủ rút thưởng. Ngọc của bạn vẫn giữ nguyên.';return}
- $('#tonSend').disabled=true;try{const r=await fetch(CONFIG.WITHDRAW_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',address:addr,memo,gems:n,fee,ton:toTon(net)})});const j=await r.json().catch(()=>({}));
-  if(r.ok&&j.ok){S.gems=Math.max(0,Math.round((S.gems-(Number(j.gems)||n))*100)/100);save();$('#wdAmt').value='';$('#tonMemo').value='';refreshWallet();notify('success');toast('Đã gửi yêu cầu rút '+toTon(net).toFixed(4)+' TON (phí '+fee.toLocaleString('vi-VN')+' Ngọc).')}else $('#tonErr').textContent=j.message||'Máy chủ từ chối yêu cầu rút.'}catch{$('#tonErr').textContent='Không kết nối được máy chủ rút thưởng.'}finally{$('#tonSend').disabled=false}};
+ S.tonAddr=addr;save();if(!API()){$('#tonErr').textContent=inTG?'Chưa kết nối máy chủ rút thưởng. Ngọc của bạn vẫn giữ nguyên.':'Hãy mở game trong Telegram để rút.';return}
+ $('#tonSend').disabled=true;try{const j=await api('withdraw',{address:addr,memo,gems:n});
+  if(j.ok){applySrv(j);$('#wdAmt').value='';$('#tonMemo').value='';refreshWallet();notify('success');toast('Đã gửi yêu cầu rút '+toTon(net).toFixed(4)+' TON (phí '+fee.toLocaleString('vi-VN')+' Ngọc).')}else $('#tonErr').textContent=j.message||'Máy chủ từ chối yêu cầu rút.'}catch{$('#tonErr').textContent='Không kết nối được máy chủ rút thưởng.'}finally{$('#tonSend').disabled=false}};
 /* thu nhập khi vắng mặt */
 let pendingOff=0,pendingGem=0;
 const dur=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h?(h+' giờ'+(m?' '+m+' phút':'')):m+' phút'};
@@ -602,7 +605,8 @@ buildShop();
 /* ===== KHO TÀU MẸ ===== */
 function refreshShip(){const left=storeLeft(),f=1-left/storeMs(),pct=Math.min(100,f*100);
  if($('#ship').classList.contains('open')){$('#shipStore').textContent=fmtG(S.store);$('#shipCap').textContent=dur(storeMin(S.lv.cargo)*60);$('#shipBar').style.width=pct+'%';$('#shipLeftL').textContent=left<=0?'Trạng thái':'Đầy sau';$('#shipLeft').textContent=left<=0?'ĐẦY · UFO đang nghỉ':dur(left/1000);$('#harvest').disabled=S.store<.01&&left>0;const room=gemRoom();$('#shipQuota').textContent=fmtG(room)+' Ngọc';$('#shipQuotaNote').hidden=room>=.01;$('#shipAd').textContent='XEM QC · MỞ THÊM '+fmtG(gemPerAd())+' NGỌC';$('#shipAd').disabled=adBusy||S.dayAds>=CONFIG.DAILY_GEM_ADS}}
-function harvest(){const g=S.store;if(g<.01&&!storeFull())return;S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=0;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! UFO tiếp tục làm việc.':'Đã dọn kho. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
+let harvesting=false;
+async function harvest(){let g=S.store;if(harvesting||(g<.01&&!storeFull()))return;if(API()&&g>=.01){harvesting=true;$('#harvest').disabled=true;try{const j=await api('harvest',{amount:g});if(!j.ok){toast(j.message||'Không thu hoạch được, thử lại sau.');return}applySrv(j);g=j.credited}catch{toast('Không kết nối được máy chủ, thử lại sau.');return}finally{harvesting=false;$('#harvest').disabled=false}}else S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=0;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! UFO tiếp tục làm việc.':'Đã dọn kho. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
 $('#shipA11y').onclick=()=>openShip();
 function openShip(){$('#ship').classList.add('open');refreshShip();haptic('light')}$('#shipClose').onclick=()=>$('#ship').classList.remove('open');$('#harvest').onclick=harvest;$('#shipAd').onclick=async()=>{await showAd();refreshShip()};
 
@@ -636,17 +640,18 @@ function taskRow(t,daily){const st=taskState(t,daily),row=document.createElement
  const sm=document.createElement('small');sm.textContent=st.v.toLocaleString('vi-VN')+' / '+t.goal.toLocaleString('vi-VN')+'  ·  ';const rw=document.createElement('span');rw.className='rw';if(t.gem){rw.style.color='#9fe3f5';rw.textContent='+'+t.gem+' Ngọc'}else rw.textContent='+'+fmt(taskReward(t.sec))+' coin';sm.appendChild(rw);
  const b=document.createElement('button');if(st.done){b.className='done';b.textContent='ĐÃ NHẬN';b.disabled=true}else if(st.ok){b.className='claim';b.textContent='NHẬN';b.onclick=()=>claimTask(t,daily)}else if(t.go==='ad'){b.className='go';b.textContent='XEM QC';b.onclick=async()=>{await showAd();renderTasks()}}else if(t.go==='share'){b.className='go';b.textContent='CHIA SẺ';b.onclick=shareGame}else{b.className='done';b.textContent='CHƯA ĐỦ';b.disabled=true}
  row.append(b,h,pg,sm);return row}
-function claimTask(t,daily){const st=taskState(t,daily);if(!st.ok||st.done)return;(daily?S.claimD:S.claimA)[t.id]=true;if(t.gem){S.gems=Math.round((S.gems+t.gem)*100)/100;S.gemsTotal+=t.gem;toast('Hoàn thành: '+t.name+' · +'+t.gem+' Ngọc')}else{const r=taskReward(t.sec);earn(r,false);toast('Hoàn thành: '+t.name+' · +'+fmt(r)+' coin')}notify('success');save();renderTasks();refreshUI()}
+async function claimRef(t){try{const j=await api('claimref',{milestone:t.goal});if(!j.ok){toast(j.message||'Chưa đủ điều kiện.');return}applySrv(j);S.claimA[t.id]=true;notify('success');toast('Hoàn thành: '+t.name+' · +'+t.gem+' Ngọc');save();renderTasks();refreshUI()}catch{toast('Không kết nối được máy chủ.')}}
+function claimTask(t,daily){const st=taskState(t,daily);if(!st.ok||st.done)return;if(t.gem&&API()){claimRef(t);return}(daily?S.claimD:S.claimA)[t.id]=true;if(t.gem){S.gems=Math.round((S.gems+t.gem)*100)/100;S.gemsTotal+=t.gem;toast('Hoàn thành: '+t.name+' · +'+t.gem+' Ngọc')}else{const r=taskReward(t.sec);earn(r,false);toast('Hoàn thành: '+t.name+' · +'+fmt(r)+' coin')}notify('success');save();renderTasks();refreshUI()}
 function renderTasks(){rollDay();$('#taskCoins').textContent=fmt(S.coins)+' coin';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===taskTab));const L=$('#taskList');L.innerHTML='';
  if(taskTab==='daily')DAILY.forEach(t=>L.appendChild(taskRow(t,true)));
  else if(taskTab==='ach'){const v=visible(ACH);v.forEach(t=>L.appendChild(taskRow(t,false)));if(!v.length){const p=document.createElement('p');p.textContent='Bạn đã hoàn thành tất cả thành tựu!';L.appendChild(p)}}
  else{const box=document.createElement('div');box.className='invite';const link=refLink();box.innerHTML='Mời bạn bè qua Telegram để nhận <b style="color:#9fe3f5">Ngọc</b> (rút ra TON được)! Mỗi bạn được tính khi đã chơi và xem đủ '+CONFIG.REF_QUALIFY_ADS+' quảng cáo. Bạn của bạn nhận <b>+'+CONFIG.REF_WELCOME_COINS+' coin</b> quà chào mừng.';
   const sh=document.createElement('button');sh.className='btn pri';sh.style.cssText='width:100%;margin-top:10px';sh.textContent=link?'MỜI BẠN BÈ':'CHƯA CẤU HÌNH BOT';sh.disabled=!link;sh.onclick=shareGame;box.appendChild(sh);
-  if(!CONFIG.REF_COUNT_URL){const n=document.createElement('p');n.style.cssText='font-size:11.5px;margin:8px 0 0';n.textContent='Đếm số bạn đã mời cần máy chủ (REF_COUNT_URL).';box.appendChild(n)}
+  
   L.appendChild(box);visible(REF).forEach(t=>L.appendChild(taskRow(t,false)))}
  updateBadge()}
 function updateBadge(){const n=claimable();$('#taskBadge').hidden=n<1;$('#taskBadge').textContent=n}
-async function syncInvites(){if(!CONFIG.REF_COUNT_URL||!tg?.initData)return;try{const r=await fetch(CONFIG.REF_COUNT_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(Number.isInteger(j.invites)&&j.invites>=0){S.invites=j.invites;save()}}catch{}}
+async function syncInvites(){if(API())return syncState()}
 $('#taskBtn').onclick=e=>{e.stopPropagation();syncInvites().then(()=>{if($('#tasks').classList.contains('open'))renderTasks()});renderTasks();$('#tasks').classList.add('open')};
 $('#taskClose').onclick=()=>$('#tasks').classList.remove('open');
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{taskTab=b.dataset.tab;renderTasks()});
@@ -654,9 +659,9 @@ function refWelcome(){const sp=tg?.initDataUnsafe?.start_param||'';if(S.refBonus
 
 /* ===== VÒNG LẶP ===== */
 function frame(now){const dt=Math.min(.05,(now-last)/1000||.016);last=now;if(!paused)update(dt);render();requestAnimationFrame(frame)}
-let uiTick=0;setInterval(()=>{refreshUI();updateBadge();refreshShip();if(++uiTick%5===0)save()},1000);
+let uiTick=0;setInterval(()=>{refreshUI();updateBadge();refreshShip();if(uiTick%60===59)syncState();if(++uiTick%5===0)save()},1000);
 buildUps();fitStage();const stageRO=new ResizeObserver(()=>fitStage());stageRO.observe($('#stage'));try{tg?.onEvent?.('viewportChanged',fitStage)}catch{}
-load(s=>{if(s){const away=(NOW()-s.savedAt)/1000;S=s;offerOffline(away)}buildBackdrop();setupGuards();for(let i=0;i<5;i++)spawnAnimal(true);updateMapBtn();rollDay();refWelcome();if(!pendingOff)checkDaily();
+load(s=>{if(s){const away=(NOW()-s.savedAt)/1000;S=s;offerOffline(away)}buildBackdrop();setupGuards();for(let i=0;i<5;i++)spawnAnimal(true);updateMapBtn();rollDay();refWelcome();syncState();if(!pendingOff)checkDaily();
  const name=tg?.initDataUnsafe?.user?.first_name;toast(name?`Chào ${name}! UFO đã sẵn sàng.`:'UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!');refreshUI();requestAnimationFrame(frame)});
 window.ufoDebug={state:()=>({...S,cargo:ufo.cargo.length,mode:ufo.mode,animals:animals.length,bullets:bullets.length})};
 }
