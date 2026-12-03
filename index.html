@@ -249,8 +249,8 @@ const CONFIG={
  STEAL_GEM_RATE:.02,           // Ngọc mỗi con = 0,02 × √(giá loài × Chợ đêm) × hệ số map
  DAILY_GEM_ADS:60,             // số QC/ngày mở thêm hạn mức Ngọc (QC sau đó vẫn cho thưởng coin)
  WITHDRAW_URL:'',              // API máy chủ nhận yêu cầu rút TON (POST). Trống = chưa bật rút
- BOT_USERNAME:'',              // tên bot, không có @ (vd 'UfoTromBoBot') — dùng để tạo link mời
- APP_SHORT_NAME:'',            // short name Mini App trong BotFather (vd 'play'); trống = dùng ?start=
+ BOT_USERNAME:'UfoTromBoBot',            // tên bot, không có @ (vd 'UfoTromBoBot') — dùng để tạo link mời
+ APP_SHORT_NAME:'',            // short name nếu tạo bằng /newapp; trống = dùng Main Mini App của bot (t.me/bot?startapp=)
  REF_COUNT_URL:'',             // API máy chủ trả {invites:n} — số bạn mời đã hợp lệ (POST initData)
  REF_WELCOME_COINS:500,        // quà coin cho người được mời ở lần mở đầu tiên
  REF_QUALIFY_ADS:10,           // bạn được mời phải xem đủ 10 QC mới được tính (máy chủ kiểm tra)
@@ -626,7 +626,7 @@ let taskTab='daily';
 function visible(list){const seen=new Set(),out=[];for(const t of list){if(S.claimA[t.id])continue;if(seen.has(t.chain))continue;seen.add(t.chain);out.push(t)}return out}
 function taskState(t,daily){const v=daily?S.dst[t.stat]:t.val(),done=daily?S.claimD[t.id]:S.claimA[t.id];return {v:Math.min(v,t.goal),ok:v>=t.goal,done}}
 function claimable(){rollDay();let n=0;for(const t of DAILY){const st=taskState(t,true);if(st.ok&&!st.done)n++}for(const t of visible(ACH.concat(REF))){if(taskState(t,false).ok)n++}return n}
-function refLink(){const uid=tg?.initDataUnsafe?.user?.id||'web',b=CONFIG.BOT_USERNAME;if(!b)return '';return CONFIG.APP_SHORT_NAME?`https://t.me/${b}/${CONFIG.APP_SHORT_NAME}?startapp=ref_${uid}`:`https://t.me/${b}?start=ref_${uid}`}
+function refLink(){const uid=tg?.initDataUnsafe?.user?.id||'web',b=CONFIG.BOT_USERNAME;if(!b)return '';return CONFIG.APP_SHORT_NAME?`https://t.me/${b}/${CONFIG.APP_SHORT_NAME}?startapp=ref_${uid}`:`https://t.me/${b}?startapp=ref_${uid}`}
 function shareGame(){const link=refLink();if(!link){toast('Chưa cấu hình BOT_USERNAME để tạo link mời.');return}
  const text='Lái UFO trộm bò, hút thú nhận Ngọc đổi ra TON! Vào chơi cùng mình:';const url='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);
  try{if(tg?.openTelegramLink)tg.openTelegramLink(url);else{navigator.clipboard?.writeText(link);toast('Đã sao chép link mời.')}}catch{toast('Không mở được Telegram.')}
