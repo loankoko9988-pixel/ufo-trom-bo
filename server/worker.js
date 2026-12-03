@@ -1,15 +1,11 @@
-/**
- * UFO Trộm Bò — máy chủ Cloudflare Worker
- *
- * Nhiệm vụ: giữ số dư Ngọc thật của người chơi, chỉ cộng hạn mức Ngọc khi AdsGram
- * xác nhận đã xem quảng cáo, xử lý yêu cầu rút TON và đếm bạn được mời.
- *
- * Cần cấu hình trong Cloudflare (Settings → Variables):
- *   KV namespace binding:  DB
- *   Secret  BOT_TOKEN      token của @UfoTromBoBot (lấy từ @BotFather)
- *   Secret  ADSGRAM_KEY    chuỗi bí mật tự đặt, gắn vào Reward URL của AdsGram
- *   Secret  ADMIN_KEY      chuỗi bí mật tự đặt, để xem/duyệt lệnh rút
- */
+// UFO Trộm Bò — máy chủ Cloudflare Worker
+// Giữ số dư Ngọc, chỉ cộng hạn mức khi AdsGram xác nhận đã xem quảng cáo,
+// xử lý rút TON và đếm bạn được mời.
+// Cấu hình trong Cloudflare (Settings → Variables and secrets):
+//   KV binding  DB
+//   Secret ADSGRAM_KEY  chuỗi tự đặt, gắn vào Reward URL của AdsGram
+//   Secret ADMIN_KEY    chuỗi tự đặt, để xem/duyệt lệnh rút
+//   (BOT_TOKEN không bắt buộc: initData được kiểm bằng chữ ký công khai của Telegram)
 
 const CFG = {
   ALLOWED_ORIGIN: 'https://loankoko9988-pixel.github.io',
@@ -156,18 +152,37 @@ async function putUser(env, uid, u) { await env.DB.put('u:' + uid, JSON.stringif
 function rollDay(u) { const d = dayKey(); if (u.day !== d) { u.day = d; u.dayAds = 0; u.dayGems = 0; } }
 
 /** Xác thực initData theo tài liệu Telegram Mini Apps (HMAC-SHA256 với bot token). */
+// Kiểm tra initData bằng chữ ký công khai của Telegram (Ed25519) — không cần BOT_TOKEN.
+// Nếu có BOT_TOKEN thì kiểm tra thêm kiểu HMAC cũ làm dự phòng.
+const TG_PUBKEY = 'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
+const BOT_ID = '9108770918';
+const hex2u8 = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const b64u2u8 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+
 async function verifyInitData(initData, botToken) {
-  if (!initData || !botToken) return null;
+  if (!initData) return null;
   const p = new URLSearchParams(initData);
-  const hash = p.get('hash'); if (!hash) return null;
-  p.delete('hash');
-  const check = [...p.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + '=' + v).join('\n');
+  const hash = p.get('hash'), signature = p.get('signature');
   const enc = new TextEncoder();
-  const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const secret = await crypto.subtle.sign('HMAC', k1, enc.encode(botToken));
-  const k2 = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(check)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  if (sig !== hash) return null;
+  let ok = false;
+  if (signature) {
+    try {
+      const q = new URLSearchParams(initData); q.delete('hash'); q.delete('signature');
+      const check = BOT_ID + ':WebAppData\n' + [...q.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + '=' + v).join('\n');
+      const key = await crypto.subtle.importKey('raw', hex2u8(TG_PUBKEY), { name: 'Ed25519' }, false, ['verify']);
+      ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, b64u2u8(signature), enc.encode(check));
+    } catch (e) { ok = false; }
+  }
+  if (!ok && botToken && hash) {
+    const q = new URLSearchParams(initData); q.delete('hash');
+    const check = [...q.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + '=' + v).join('\n');
+    const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const secret = await crypto.subtle.sign('HMAC', k1, enc.encode(botToken));
+    const k2 = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(check)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    ok = sig === hash;
+  }
+  if (!ok) return null;
   const auth = Number(p.get('auth_date')); if (!auth || Date.now() / 1000 - auth > CFG.INITDATA_MAX_AGE) return null;
   let user; try { user = JSON.parse(p.get('user') || 'null'); } catch { return null; }
   if (!user || !user.id) return null;
