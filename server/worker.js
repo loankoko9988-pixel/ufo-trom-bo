@@ -11,7 +11,7 @@
 const CFG = {
   ALLOWED_ORIGIN: 'https://loankoko9988-pixel.github.io',
   AD_CPM_USD: 1.0,
-  PAYOUT_SHARE: 0.5,
+  PAYOUT_SHARE: 0.65,
   TON_USD: 1.05,
   GEM_PER_TON: 10000,
   FREE_DAILY_GEMS: 1,
