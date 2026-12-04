@@ -227,7 +227,7 @@ async function onUpdate(env, up) {
     '• UFO vẫn đào khi bạn offline\n' +
     '• Mời bạn bè nhận thêm tới 250 Ngọc\n\n' +
     '💎 <b>10.000 Ngọc = 1 TON</b>, rút về ví TON ngay trong game.\n\n' +
-    '🔔 Mỗi tối mình sẽ nhắn nhắc bạn vào thu hoạch. Gõ /stop nếu muốn tắt.';
+    '🔔 Mỗi tối mình sẽ nhắn nhắc bạn vào thu hoạch.';
   const r = await tgApi(env, 'sendPhoto', { chat_id: id, photo: CFG.BANNER, caption: cap, parse_mode: 'HTML', reply_markup: playKb(id) });
   if (!r.ok) await tgApi(env, 'sendMessage', { chat_id: id, text: cap, parse_mode: 'HTML', reply_markup: playKb(id) });
 }
