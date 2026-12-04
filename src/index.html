@@ -25,7 +25,7 @@ LAYOUT : HUD strip / live scene / thumb panel with ads + 4 upgrades.
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;font:15px/1.4 "Be Vietnam Pro",system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:520px;margin:0 auto;background:var(--bg)}
+#app{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;max-width:520px;margin:0 auto;background:var(--bg)}
 .hud{display:flex;align-items:center;gap:8px;padding:calc(var(--safe-top) + 10px) 12px 10px;background:linear-gradient(#0c1228,#10162f);z-index:3}
 .coins{display:flex;align-items:center;gap:7px;background:#1a2c3a;border:1px solid #f0c97555;border-radius:12px;padding:6px 12px 6px 8px;flex:1}
 .coin{width:24px;height:24px;flex:none}
@@ -93,7 +93,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .mcard .cur{background:transparent;border:1px solid #c4ee9c80;color:var(--lime)}
 .mcard button:disabled{filter:grayscale(.8) brightness(.7);cursor:default}
 .stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#29365c}
-#scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;image-rendering:pixelated}
+#scene{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;image-rendering:pixelated}
 .boost-tag{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:#f0c975;color:#3b3220;font-weight:800;font-size:13px;padding:5px 12px;border-radius:999px;box-shadow:0 3px #a9884f;white-space:nowrap}
 .tap-hint{position:absolute;bottom:6px;font-size:11.5px;left:0;right:0;text-align:center;font-size:12px;color:#d7e8c9;opacity:.75;pointer-events:none;text-shadow:0 1px 2px #0008}
 .toast{position:absolute;top:44px;left:50%;transform:translate(-50%,-6px);max-width:90%;background:#132a30ee;border:1px solid #b8e49268;color:var(--lime);font-size:13px;padding:8px 14px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;text-align:center}
@@ -117,7 +117,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .up.ok{border-color:#c4ee9c99;box-shadow:inset 0 -3px #2c5a43}
 .up:disabled{opacity:.55;cursor:default}
 .up:not(:disabled):active{transform:translateY(2px)}
-.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:#060d1ccc;z-index:20}
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;padding:24px;background:#060d1ccc;z-index:20}
 .modal.open{display:flex}
 .box{width:min(360px,100%);background:#18333e;border:2px solid #a4be9870;border-radius:20px;padding:22px;text-align:center}
 .box h2{margin:0 0 6px;font-size:24px;line-height:1.15}
@@ -127,7 +127,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .btn{min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:15px;padding:10px}
 .btn.pri{background:var(--lime);color:#1c3028;box-shadow:inset 0 -4px #7a9e59}
 .btn.sec{background:transparent;border:1px solid #a7bcaa60;color:#d2ddc8}
-.adscreen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0a0f1e;z-index:30;padding:30px;text-align:center}
+.adscreen{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0a0f1e;z-index:30;padding:30px;text-align:center}
 .adscreen.open{display:flex}
 .adscreen .lbl{font-size:12px;letter-spacing:1px;color:#f0c975;border:1px solid #f0c97566;border-radius:999px;padding:4px 10px}
 .adscreen h3{margin:0;font-size:22px}
@@ -245,7 +245,8 @@ const CONFIG={
  WITHDRAW_FEE:.05,             // phí rút 5% (giữ lại, không trả)
  FREE_DAILY_GEMS:1,            // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
  STEAL_GEM_RATE:.02,           // Ngọc mỗi con = 0,02 × √(giá loài × Chợ đêm) × hệ số map
- DAILY_GEM_ADS:1e9,            // không giới hạn số QC mỗi ngày (mỗi QC mở thêm hạn mức Ngọc)
+ AD_TIMEOUT:75,                // giây: quảng cáo không phản hồi thì mở khoá lại các nút
+  DAILY_GEM_ADS:1e9,            // không giới hạn số QC mỗi ngày (mỗi QC mở thêm hạn mức Ngọc)
  API_URL:'https://ufo-trom-bo.loankoko9988.workers.dev',                   // địa chỉ máy chủ Cloudflare Worker (vd 'https://ufo-trom-bo.xxx.workers.dev'). Trống = chạy offline, chưa rút được
  BOT_USERNAME:'UfoTromBoBot',            // tên bot, không có @ (vd 'UfoTromBoBot') — dùng để tạo link mời
  APP_SHORT_NAME:'play',            // short name nếu tạo bằng /newapp; trống = dùng Main Mini App của bot (t.me/bot?startapp=)
@@ -274,13 +275,13 @@ const cloud=inTG&&tg.isVersionAtLeast?.('6.9')?tg.CloudStorage:null;
 
 /* ===== QUẢNG CÁO ===== */
 let adCtl=null,adInt=null,lastInt=0;
-function initAds(){try{if(!window.Adsgram)return;if(!adCtl&&CONFIG.ADSGRAM_BLOCK_ID)adCtl=window.Adsgram.init({blockId:CONFIG.ADSGRAM_BLOCK_ID});if(!adInt&&CONFIG.INTERSTITIAL_BLOCK_ID)adInt=window.Adsgram.init({blockId:CONFIG.INTERSTITIAL_BLOCK_ID})}catch{}}
+function initAds(){try{if(!inTG||!window.Adsgram)return;if(!adCtl&&CONFIG.ADSGRAM_BLOCK_ID)adCtl=window.Adsgram.init({blockId:CONFIG.ADSGRAM_BLOCK_ID});if(!adInt&&CONFIG.INTERSTITIAL_BLOCK_ID)adInt=window.Adsgram.init({blockId:CONFIG.INTERSTITIAL_BLOCK_ID})}catch{}}
 function interstitial(){initAds();if(!adInt||adBusy||NOW()-lastInt<CONFIG.INTERSTITIAL_GAP*1000)return;lastInt=NOW();adInt.show().catch(()=>{})}
-let adBusy=false;
+let adBusy=false,adStart=0;
 function demoAd(){return new Promise(res=>{const el=$('#adscreen');let n=5;$('#adCount').textContent=n;el.classList.add('open');const iv=setInterval(()=>{n--;$('#adCount').textContent=Math.max(0,n);if(n<=0){done(true)}},1000);function done(ok){clearInterval(iv);el.classList.remove('open');$('#adSkip').onclick=null;res(ok)}$('#adSkip').onclick=()=>done(false)})}
-async function showAd(){if(adBusy)return false;adBusy=true;paused=true;refreshUI();let ok=false;
- initAds();try{if(adCtl){const r=await adCtl.show();ok=r?.done!==false}else if(!inTG)ok=await demoAd();else{toast('Quảng cáo chưa sẵn sàng, thử lại sau.');adBusy=false;paused=false;last=performance.now();refreshUI();return false}}catch{ok=false}
- adBusy=false;paused=false;last=performance.now();if(ok){rollDay();S.dst.ads++;if(API()){float(180,G-200,'Đang mở thêm Ngọc…','#9fe3f5',9);setTimeout(syncState,2500);setTimeout(syncState,9000)}else grantGems()}else toast('Chưa xem hết quảng cáo, chưa nhận thưởng.');refreshUI();return ok}
+async function showAd(){if(adBusy&&NOW()-adStart<CONFIG.AD_TIMEOUT*1000)return false;adBusy=true;adStart=NOW();paused=true;refreshUI();let ok=false,adErr=null;
+ initAds();try{if(adCtl){const r=await Promise.race([adCtl.show(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),CONFIG.AD_TIMEOUT*1000))]);ok=!!r&&r.done!==false}else if(!inTG)ok=await demoAd();else{toast('Quảng cáo chưa sẵn sàng, thử lại sau.');adBusy=false;paused=false;last=performance.now();refreshUI();return false}}catch(e){ok=false;adErr=e}
+ adBusy=false;paused=false;last=performance.now();if(ok){rollDay();S.dst.ads++;if(API()){float(180,G-200,'Đang mở thêm Ngọc…','#9fe3f5',9);setTimeout(syncState,2500);setTimeout(syncState,9000)}else grantGems()}else toast(adErr?(String(adErr&&adErr.message)==='timeout'?'Quảng cáo không phản hồi, thử lại sau.':'Hiện chưa có quảng cáo phù hợp, thử lại sau ít phút.'):'Chưa xem hết quảng cáo, chưa nhận thưởng.');refreshUI();return ok}
 
 /* ===== DỮ LIỆU ===== */
 const $=s=>document.querySelector(s);
@@ -659,6 +660,7 @@ function refWelcome(){const sp=tg?.initDataUnsafe?.start_param||'';if(S.refBonus
 /* ===== VÒNG LẶP ===== */
 function frame(now){const dt=Math.min(.05,(now-last)/1000||.016);last=now;if(!paused)update(dt);render();requestAnimationFrame(frame)}
 let uiTick=0;setInterval(()=>{refreshUI();updateBadge();refreshShip();if(uiTick%60===59)syncState();if(++uiTick%5===0)save()},1000);
+window.addEventListener('error',e=>{try{toast('Lỗi: '+String(e.message||e).slice(0,80))}catch(_){}});
 buildUps();fitStage();if(window.ResizeObserver){const stageRO=new ResizeObserver(()=>fitStage());stageRO.observe($('#stage'))}else{addEventListener('resize',fitStage);setTimeout(fitStage,300)}try{tg?.onEvent?.('viewportChanged',fitStage)}catch{}
 load(s=>{if(s){const away=(NOW()-s.savedAt)/1000;S=s;offerOffline(away)}buildBackdrop();setupGuards();for(let i=0;i<5;i++)spawnAnimal(true);updateMapBtn();rollDay();refWelcome();syncState();askPm();if(!pendingOff)checkDaily();
  const name=tg?.initDataUnsafe?.user?.first_name;toast(name?`Chào ${name}! UFO đã sẵn sàng.`:'UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!');refreshUI();requestAnimationFrame(frame)});
