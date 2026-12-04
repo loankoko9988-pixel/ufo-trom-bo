@@ -212,9 +212,10 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
   <div class="bal"><svg class="gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h6l3 3-6 7-6-7Z" fill="#3a6f8f"/><path d="M3 2h6l2 2-5 6-5-6Z" fill="#7fd6f0"/><path d="M4 2h4l1 2H3Z" fill="#c9f3ff"/><path d="M5 5h2v3H6Z" fill="#4fb3d6"/></svg><span id="shipStore">0</span></div>
   <div class="kv"><span>Sức chứa kho</span><b id="shipCap">1 giờ</b></div><div class="bar"><i id="shipBar" style="width:0%"></i></div>
   <div class="kv"><span id="shipLeftL">Đầy sau</span><b id="shipLeft">60 phút</b></div>
-  <p id="shipQuotaNote" style="font-size:12.5px;color:#ffb18a;margin:6px 0 0" hidden>Hết hạn mức Ngọc nên UFO đang chỉ ra coin. Bấm nút dưới (xem 1 quảng cáo) để mở thêm hạn mức.</p>
+  <p id="shipQuotaNote" style="font-size:12.5px;color:#ffb18a;margin:6px 0 0" hidden>Hết hạn mức Ngọc nên UFO đang chỉ ra coin. Xem 1 quảng cáo để mở thêm hạn mức đào.</p>
   <p style="font-size:12px;margin:8px 0 12px">Tàu mẹ đầy thì UFO con <b>nghỉ</b>, không trộm thú nữa cho tới khi bạn thu hoạch. Nâng cấp "Kho tàu mẹ" để chứa lâu hơn.</p>
-  <button class="btn pri" id="harvest" style="width:100%">📺 XEM QC · THU HOẠCH</button></div>
+  <button class="btn pri" id="harvest" style="width:100%">THU HOẠCH NGỌC VỀ VÍ</button>
+  <button class="btn" id="shipAd" style="width:100%;margin-top:8px;background:#f0c975;color:#3b3220;border:0;font-weight:800;box-shadow:0 3px #a9884f">📺 XEM QC · +<span id="shipAdN">4,76</span> HẠN MỨC ĐÀO</button></div>
 </div>
 <div class="modal" id="crate" role="dialog" aria-modal="true" aria-labelledby="crTitle">
  <div class="box"><h2 id="crTitle">Thùng hàng vũ trụ!</h2><p>Tàu mẹ thả xuống một thùng tiếp tế.</p><div class="big" id="crAmt">+0</div>
@@ -575,7 +576,8 @@ $('#wdAmt').addEventListener('input',wdCalc);$('#wdMax').onclick=()=>{$('#wdAmt'
 async function swapGems(n){n=Math.min(Math.floor(n),Math.floor(S.gems));if(n<1)return;const c=n*swapRate();if(API()){try{const j=await api('swap',{amount:n});if(!j.ok){toast(j.message||'Không đổi được.');return}applySrv(j)}catch{toast('Không kết nối được máy chủ.');return}}else S.gems=Math.round((S.gems-n)*100)/100;S.swapped+=n;earn(c,false);haptic('medium');toast('Đã đổi '+n+' Ngọc → '+fmt(c)+' coin');save();refreshWallet();refreshUI()}
 $('#sw50').onclick=()=>swapGems(1);$('#sw500').onclick=()=>swapGems(10);$('#swAll').onclick=()=>swapGems(S.gems);
 $('#quotaBar').onclick=()=>openShip();
-$('#quotaAd').onclick=ev=>{ev.stopPropagation();if(S.store>=.01||storeFull()||gemRoom()<.01)harvest();else openShip()};
+async function addQuota(){if(adBusy||harvesting)return;await showAd();refreshQuota();refreshShip()}
+$('#quotaAd').onclick=ev=>{ev.stopPropagation();addQuota()};$('#shipAd').onclick=addQuota;
 $('#gemBtn').onclick=()=>{if(!$('#tonAddr').value)$('#tonAddr').value=S.tonAddr||'';$('#tonErr').textContent='';refreshWallet();$('#wallet').classList.add('open')};$('#walClose').onclick=()=>$('#wallet').classList.remove('open');
 const TON_RE=/^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$|^-?[01]:[0-9a-fA-F]{64}$/;
 $('#tonSend').onclick=async()=>{const addr=$('#tonAddr').value.trim(),memo=$('#tonMemo').value.trim().slice(0,120),{n,fee,net,ok}=wdCalc();
@@ -618,9 +620,9 @@ buildShop();
 
 /* ===== KHO TÀU MẸ ===== */
 function refreshShip(){const left=storeLeft(),f=1-left/storeMs(),pct=Math.min(100,f*100);
- if($('#ship').classList.contains('open')){$('#shipStore').textContent=fmtG(S.store);$('#shipCap').textContent=dur(storeMin(S.lv.cargo)*60);$('#shipBar').style.width=pct+'%';$('#shipLeftL').textContent=left<=0?'Trạng thái':'Đầy sau';$('#shipLeft').textContent=left<=0?'ĐẦY · UFO đang nghỉ':dur(left/1000);$('#harvest').disabled=S.store<.01&&left>0&&gemRoom()>=.01;const room=gemRoom();$('#shipQuotaNote').hidden=room>=.01}}
+ if($('#ship').classList.contains('open')){$('#shipStore').textContent=fmtG(S.store);$('#shipCap').textContent=dur(storeMin(S.lv.cargo)*60);$('#shipBar').style.width=pct+'%';$('#shipLeftL').textContent=left<=0?'Trạng thái':'Đầy sau';$('#shipLeft').textContent=left<=0?'ĐẦY · UFO đang nghỉ':dur(left/1000);$('#harvest').disabled=S.store<.01&&left>0;const room=gemRoom();$('#shipQuotaNote').hidden=room>=.01;$('#shipAdN').textContent=fmtG(gemPerAd()*gemMul())}}
 let harvesting=false;
-async function harvest(){let g=S.store;if(harvesting||adBusy||(g<.01&&!storeFull()&&gemRoom()>=.01))return;harvesting=true;$('#harvest').disabled=true;const seen=await showAd();harvesting=false;$('#harvest').disabled=false;if(!seen){toast('Xem hết quảng cáo để thu hoạch nhé.');return}g=S.store;let sent=g,sentLeft=0;if(API()&&g>=.01){harvesting=true;$('#harvest').disabled=true;try{const j=await api('harvest',{amount:g,map:S.map});if(!j.ok){toast(j.message||'Không thu hoạch được, thử lại sau.');return}applySrv(j);g=j.credited;sentLeft=Math.max(0,Math.round((sent-g)*100)/100)}catch{toast('Không kết nối được máy chủ, thử lại sau.');return}finally{harvesting=false;$('#harvest').disabled=false}}else S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=sentLeft;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! Hạn mức đào +'+fmtG(gemPerAd()*gemMul())+' Ngọc.':'Đã mở thêm '+fmtG(gemPerAd()*gemMul())+' Ngọc hạn mức đào. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
+async function harvest(){let g=S.store;if(harvesting||(g<.01&&!storeFull()))return;let sent=g,sentLeft=0;if(API()&&g>=.01){harvesting=true;$('#harvest').disabled=true;try{const j=await api('harvest',{amount:g,map:S.map});if(!j.ok){toast(j.message||'Không thu hoạch được, thử lại sau.');return}applySrv(j);g=j.credited;sentLeft=Math.max(0,Math.round((sent-g)*100)/100)}catch{toast('Không kết nối được máy chủ, thử lại sau.');return}finally{harvesting=false;$('#harvest').disabled=false}}else S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=sentLeft;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! UFO tiếp tục làm việc.':'Đã dọn kho. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
 $('#shipA11y').onclick=()=>openShip();
 function openShip(){$('#ship').classList.add('open');refreshShip();haptic('light')}$('#shipClose').onclick=()=>$('#ship').classList.remove('open');$('#harvest').onclick=harvest;
 
