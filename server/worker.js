@@ -139,9 +139,9 @@ export default {
         }
         case '/api/harvest': {
           const want = Math.max(0, Number(body.amount) || 0);
-          const credited = Math.min(r2(want), quota());
+          const gm = Math.min(1.5, 1 + 0.05 * Math.max(0, (parseInt(String(body.map || '').slice(1)) || 1) - 1)); const credited = Math.min(r2(want), r2(quota() * gm));
           if (credited > 0 || dirty) {
-            u.gems = r2(u.gems + credited); u.hv = r2((u.hv || 0) + credited); u.dayGems = r2(u.dayGems + credited); u.earned = r2((u.earned || 0) + credited);
+            u.gems = r2(u.gems + credited); u.hv = r2((u.hv || 0) + credited / gm); u.dayGems = r2(u.dayGems + credited); u.earned = r2((u.earned || 0) + credited);
             await putUser(env, uid, u);
           }
           return json({ ...state(), credited });

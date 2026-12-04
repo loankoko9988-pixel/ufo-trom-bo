@@ -86,7 +86,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .mcard h3{margin:0;font-size:14px;line-height:1.2}
 .mcard .sp{font-size:12px;color:#b8cbbd}
 .mcard .meta{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.mcard .mult{white-space:nowrap;font-size:11px;font-weight:800;color:var(--lime)}
+.mcard .mult{white-space:pre-line;line-height:1.35;font-size:11px;font-weight:800;color:var(--lime)}
 .mcard button{min-height:38px;min-width:96px;border-radius:10px;border:0;font-weight:800;font-size:13px;padding:6px 10px}
 .mcard .buy{background:var(--gold);color:#3b3220;box-shadow:inset 0 -3px #a9884f}
 .mcard .go{background:var(--lime);color:#1c3028;box-shadow:inset 0 -3px #7a9e59}
@@ -175,7 +175,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 <div class="modal" id="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
  <div class="box"><div class="shop-head"><h2 id="shopTitle">Shop bản đồ</h2><span class="wallet" id="shopCoins">0 coin</span><button id="shopClose" aria-label="Đóng shop">×</button></div>
-  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn có loài giá trị cao hơn, mỗi con hút lên cho nhiều Ngọc hơn (Ngọc x…). Map đã mua có thể quay lại bất cứ lúc nào.</p>
+  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn cho nhiều coin hơn và <b style="color:#9fe3f5">thêm 5% Ngọc mỗi quảng cáo</b> (map cuối Ngọc x1,5). Mở map bằng coin, Ngọc x tính theo map đang chơi. Map đã mua có thể quay lại bất cứ lúc nào.</p>
   <div class="maplist" id="maplist"></div></div>
 </div>
 <div class="modal" id="wallet" role="dialog" aria-modal="true" aria-labelledby="walTitle">
@@ -246,6 +246,7 @@ const CONFIG={
  SWAP_MIN:100,                 // tối thiểu 100 Coin / 1 Ngọc
  GEM_PER_TON:10000,            // 10.000 Ngọc = 1 TON
  TON_USD:1.05,                 // giá 1 TON (USD, 12/2026). CẬP NHẬT THƯỜNG XUYÊN: giá TON tăng mà không sửa sẽ trả quá 50%
+ MAP_GEM_STEP:.05,             // mỗi map mở khoá tăng thêm 5% Ngọc mỗi QC (map 11 = x1,5; máy chủ giới hạn tối đa x1,5)
  MIN_WITHDRAW_GEMS:10000,      // rút tối thiểu 10.000 Ngọc = 1 TON
  WITHDRAW_FEE:.05,             // phí rút 5% (giữ lại, không trả)
  FREE_DAILY_GEMS:1,            // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
@@ -319,6 +320,7 @@ const MAPS=[
  {id:'m11',name:'Pháo đài Nông Trại',price:300000000,mult:7,biome:1,pal:3,species:['reindeer','boar','buffalo','dairy','fish'],pond:true,enemies:['turret','jeep','drone','farmer']}];
 const MAP=Object.fromEntries(MAPS.map(m=>[m.id,m]));
 const curMap=()=>MAP[S.map]||MAPS[0];
+const gemMul=(m=curMap())=>Math.round((1+CONFIG.MAP_GEM_STEP*Math.max(0,MAPS.indexOf(m)))*100)/100; // map 1 x1, mỗi map sau +5% Ngọc
 const UPS={
  speed:{name:'Động cơ',base:120,grow:1.13,icon:'<path d="M2 5h3v2H2Zm-1 3h4v1H1Z" fill="#8dffce"/><path d="M5 3h4v1h1v1h1v2h-1v1H9v1H5Z" fill="#74ccbb"/><path d="M6 4h2v2H6Z" fill="#dbffdb"/>'},
  beam:{name:'Tia hút',base:150,grow:1.13,icon:'<path d="M3 1h6v2H3Z" fill="#74ccbb"/><path d="M4 3h4l2 8H2Z" fill="#8dffce" opacity=".7"/><path d="M5 7h2v2H5Z" fill="#f4e5c4"/>'},
@@ -369,8 +371,8 @@ async function api(path,body={}){const r=await fetch(CONFIG.API_URL.replace(/\/$
 function applySrv(j){if(!j||!j.ok)return;if(Number.isFinite(j.gems))S.gems=j.gems;if(Number.isFinite(j.quota))srvQuota=j.quota;if(Number.isInteger(j.invites))S.invites=j.invites;if(j.refClaimed)srvRefClaimed=j.refClaimed;if(Number.isFinite(j.dayAds))S.dayAds=j.dayAds;save();refreshHUD()}
 function askPm(){try{const u=tg?.initDataUnsafe?.user;if(!API()||!u||u.allows_write_to_pm||S.askedPm||!tg.requestWriteAccess)return;setTimeout(()=>{if(S.askedPm)return;S.askedPm=1;save();tg.requestWriteAccess(ok=>{if(ok){api('subscribe').catch(()=>{});toast('Đã bật nhắc nhở hằng ngày từ bot 🔔')}})},20000)}catch{}}
 async function syncState(){if(!API())return;try{applySrv(await api('state'))}catch{}}
-const gemRoom=()=>{rollDay();if(API())return Math.max(0,Math.round((srvQuota-S.store)*100)/100);return Math.max(0,Math.round((CONFIG.FREE_DAILY_GEMS*(S.daysAll||1)+(S.adsAll||0)*gemPerAd()-(S.minedAll||0))*100)/100)};
-function grantGems(){rollDay();if(S.dayAds>=CONFIG.DAILY_GEM_ADS)return;const g=gemPerAd();S.dayAds++;S.adsAll=(S.adsAll||0)+1;capWarned=false;float(180,G-200,'UFO trộm thêm được '+fmtG(g)+' Ngọc','#9fe3f5',9);save()}
+const gemRoom=()=>{rollDay();const k=gemMul();if(API())return Math.max(0,Math.round((srvQuota*k-S.store)*100)/100);return Math.max(0,Math.round(((CONFIG.FREE_DAILY_GEMS*(S.daysAll||1)+(S.adsAll||0)*gemPerAd())*k-(S.minedAll||0))*100)/100)};
+function grantGems(){rollDay();if(S.dayAds>=CONFIG.DAILY_GEM_ADS)return;const g=Math.round(gemPerAd()*gemMul()*100)/100;S.dayAds++;S.adsAll=(S.adsAll||0)+1;capWarned=false;float(180,G-200,'UFO trộm thêm được '+fmtG(g)+' Ngọc','#9fe3f5',9);save()}
 function fmt(n){n=Math.floor(n);if(n<1000)return String(n);const u=['K','M','B','T','Qa'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):Math.floor(n))+u[i]}
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
@@ -530,7 +532,7 @@ function currentRate(){const now=performance.now();rateWin=rateWin.filter(r=>now
 function buildUps(){const box=$('#ups');box.innerHTML='';for(const k in UPS){const u=UPS[k],b=document.createElement('button');b.className='up';b.id='up-'+k;b.innerHTML=`<svg viewBox="0 0 12 12" aria-hidden="true">${u.icon}</svg><b>${u.name}<i></i></b><span><svg viewBox="0 0 12 12" style="width:13px;height:13px;grid-row:auto" aria-hidden="true"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z" fill="#f0c975"/></svg><span class="c"></span><em></em></span><span class="qc" hidden>XEM QC</span>`;b.onclick=()=>buy(k);box.appendChild(b)}}
 const needAd=k=>S.lv[k]%2===1;const adsFor=k=>CONFIG.AD_LEVEL_ADS+Math.floor(S.lv[k]/CONFIG.AD_LEVEL_STEP);const adDone=k=>(S.adProg&&S.adProg[k])||0;
 async function buy(k){if(adBusy)return;if(needAd(k)){if(!(await showAd()))return;S.adProg=S.adProg||{};S.adProg[k]=adDone(k)+1;const need=adsFor(k);if(S.adProg[k]<need){toast('Đã xem '+S.adProg[k]+'/'+need+' quảng cáo. Xem thêm '+(need-S.adProg[k])+' để lên '+UPS[k].name+' Lv'+(S.lv[k]+1)+'.');save();refreshUI();return}S.adProg[k]=0}else{const c=cost(k);if(S.coins<c)return;S.coins-=c}S.lv[k]+=1;rollDay();S.dst.ups+=1;haptic('medium');burst(ufo.x,ufo.y,'#c4ee9c',16);float(ufo.x,ufo.y-34,UPS[k].name+' Lv'+S.lv[k],'#c4ee9c',9);save();refreshUI()}
-function refreshQuota(){const r=gemRoom(),g=gemPerAd(),e=r<.01;$('#quotaBar').classList.toggle('empty',e);$('#quotaFill').style.width=(e?0:Math.max(6,Math.min(100,r/Math.max(g,r)*100)))+'%';$('#quotaTxt').textContent=e?'Hết · 📺 Xem QC +'+fmtG(g):'◆ '+fmtG(r)+' còn đào · QC +'+fmtG(g)}
+function refreshQuota(){const r=gemRoom(),g=Math.round(gemPerAd()*gemMul()*100)/100,e=r<.01;$('#quotaBar').classList.toggle('empty',e);$('#quotaFill').style.width=(e?0:Math.max(6,Math.min(100,r/Math.max(g,r)*100)))+'%';$('#quotaTxt').textContent=e?'Hết · 📺 Xem QC +'+fmtG(g):'◆ '+fmtG(r)+' còn đào · QC +'+fmtG(g)}
 function refreshHUD(){refreshQuota();$('#coins').textContent=fmt(S.coins);$('#gems').textContent=S.gems<1000?fmtG(S.gems):fmt(S.gems);$('#stolen').textContent=fmt(S.stolen);if($('#shop').classList.contains('open'))refreshShop()}
 function currentGemRate(){const now=performance.now();rateWinG=rateWinG.filter(r=>now-r[0]<90000);if(rateWinG.length<2)return S.gemRate||0;const span=Math.max(20000,now-rateWinG[0][0]);return rateWinG.reduce((a,b)=>a+b[1],0)/(span/1000)}
 function refreshUI(){refreshHUD();S.rate=currentRate();S.gemRate=currentGemRate();$('#rate').textContent='+'+(S.rate<10?S.rate.toFixed(1):fmt(S.rate))+' / giây'+(boosted()?' · x2':'');
@@ -591,12 +593,12 @@ let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hid
 window.addEventListener('pagehide',()=>save(true));
 
 /* ===== SHOP BẢN ĐỒ ===== */
-function updateMapBtn(){const m=curMap();$('#mapName').textContent=m.name;$('#mapLabel').innerHTML='';const a=document.createElement('span');a.textContent=m.name;const e=document.createElement('em');e.textContent='x'+m.mult;$('#mapLabel').append(a,e)}
+function updateMapBtn(){const m=curMap();$('#mapName').textContent=m.name;$('#mapLabel').innerHTML='';const a=document.createElement('span');a.textContent=m.name;const e=document.createElement('em');e.textContent='coin x'+m.mult+' · Ngọc x'+gemMul(m);$('#mapLabel').append(a,e)}
 let thumbsDone=false;
 function buildShop(){const list=$('#maplist');list.innerHTML='';for(const m of MAPS){const card=document.createElement('div');card.className='mcard';card.id='map-'+m.id;
  const cv=document.createElement('canvas');cv.width=92;cv.height=62;card.appendChild(cv);
  const h=document.createElement('h3');h.textContent=m.name;const sp=document.createElement('div');sp.className='sp';sp.textContent=m.species.map(id=>KIND[id].name).join(' · ');
- const meta=document.createElement('div');meta.className='meta';const mult=document.createElement('span');mult.className='mult';mult.textContent='Ngọc x'+m.mult;const acts=document.createElement('div');acts.className='acts';const b=document.createElement('button');b.className='main';b.onclick=()=>mapAction(m);acts.append(b);meta.append(mult,acts);
+ const meta=document.createElement('div');meta.className='meta';const mult=document.createElement('span');mult.className='mult';mult.textContent='coin x'+m.mult+'\n◆ Ngọc x'+gemMul(m);const acts=document.createElement('div');acts.className='acts';const b=document.createElement('button');b.className='main';b.onclick=()=>mapAction(m);acts.append(b);meta.append(mult,acts);
  card.append(h,sp,meta);list.appendChild(card)}}
 function drawThumbs(){if(thumbsDone)return;thumbsDone=true;MAPS.forEach((m,i)=>setTimeout(()=>{const big=paintScene(m,400),c=$('#map-'+m.id+' canvas').getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(big,40,400-64-150,276,186,0,0,92,62);
  const sv={ctx,P,BIOME};ctx=c;P=PALS[m.pal];BIOME=m.biome;ctx.save();ctx.translate(46,40);ctx.scale(.42,.42);const k=KIND[m.species[0]];drawAnimal({kind:k.id,k,x:0,y:0,dir:1,phase:0,air:false,moving:false});ctx.restore();ctx=sv.ctx;P=sv.P;BIOME=sv.BIOME},i*30))}
@@ -613,7 +615,7 @@ buildShop();
 function refreshShip(){const left=storeLeft(),f=1-left/storeMs(),pct=Math.min(100,f*100);
  if($('#ship').classList.contains('open')){$('#shipStore').textContent=fmtG(S.store);$('#shipCap').textContent=dur(storeMin(S.lv.cargo)*60);$('#shipBar').style.width=pct+'%';$('#shipLeftL').textContent=left<=0?'Trạng thái':'Đầy sau';$('#shipLeft').textContent=left<=0?'ĐẦY · UFO đang nghỉ':dur(left/1000);$('#harvest').disabled=S.store<.01&&left>0&&gemRoom()>=.01;const room=gemRoom();$('#shipQuotaNote').hidden=room>=.01}}
 let harvesting=false;
-async function harvest(){let g=S.store;if(harvesting||adBusy||(g<.01&&!storeFull()&&gemRoom()>=.01))return;harvesting=true;$('#harvest').disabled=true;const seen=await showAd();harvesting=false;$('#harvest').disabled=false;if(!seen){toast('Xem hết quảng cáo để thu hoạch nhé.');return}g=S.store;if(API()&&g>=.01){harvesting=true;$('#harvest').disabled=true;try{const j=await api('harvest',{amount:g});if(!j.ok){toast(j.message||'Không thu hoạch được, thử lại sau.');return}applySrv(j);g=j.credited}catch{toast('Không kết nối được máy chủ, thử lại sau.');return}finally{harvesting=false;$('#harvest').disabled=false}}else S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=0;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! Hạn mức đào +'+fmtG(gemPerAd())+' Ngọc.':'Đã mở thêm '+fmtG(gemPerAd())+' Ngọc hạn mức đào. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
+async function harvest(){let g=S.store;if(harvesting||adBusy||(g<.01&&!storeFull()&&gemRoom()>=.01))return;harvesting=true;$('#harvest').disabled=true;const seen=await showAd();harvesting=false;$('#harvest').disabled=false;if(!seen){toast('Xem hết quảng cáo để thu hoạch nhé.');return}g=S.store;if(API()&&g>=.01){harvesting=true;$('#harvest').disabled=true;try{const j=await api('harvest',{amount:g,map:S.map});if(!j.ok){toast(j.message||'Không thu hoạch được, thử lại sau.');return}applySrv(j);g=j.credited}catch{toast('Không kết nối được máy chủ, thử lại sau.');return}finally{harvesting=false;$('#harvest').disabled=false}}else S.gems=Math.round((S.gems+g)*100)/100;S.gemsTotal+=g;S.store=0;S.harvestAt=NOW();fullWarned=false;notify('success');haptic('heavy');burst(SHIP.x,SHIP.y+20,'#9fe3f5',40);float(SHIP.x,SHIP.y+50,'+'+fmtG(g)+' Ngọc vào ví','#9fe3f5',12);toast(g>=.01?'Đã thu hoạch '+fmtG(g)+' Ngọc vào ví! Hạn mức đào +'+fmtG(gemPerAd()*gemMul())+' Ngọc.':'Đã mở thêm '+fmtG(gemPerAd()*gemMul())+' Ngọc hạn mức đào. UFO tiếp tục làm việc.');if(ufo.mode==='rest')ufo.mode='seek';save(true);refreshShip();refreshUI();$('#ship').classList.remove('open')}
 $('#shipA11y').onclick=()=>openShip();
 function openShip(){$('#ship').classList.add('open');refreshShip();haptic('light')}$('#shipClose').onclick=()=>$('#ship').classList.remove('open');$('#harvest').onclick=harvest;
 

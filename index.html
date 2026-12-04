@@ -86,7 +86,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .mcard h3{margin:0;font-size:14px;line-height:1.2}
 .mcard .sp{font-size:12px;color:#b8cbbd}
 .mcard .meta{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.mcard .mult{white-space:nowrap;font-size:11px;font-weight:800;color:var(--lime)}
+.mcard .mult{white-space:pre-line;line-height:1.35;font-size:11px;font-weight:800;color:var(--lime)}
 .mcard button{min-height:38px;min-width:96px;border-radius:10px;border:0;font-weight:800;font-size:13px;padding:6px 10px}
 .mcard .buy{background:var(--gold);color:#3b3220;box-shadow:inset 0 -3px #a9884f}
 .mcard .go{background:var(--lime);color:#1c3028;box-shadow:inset 0 -3px #7a9e59}
@@ -175,7 +175,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 <div class="modal" id="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
  <div class="box"><div class="shop-head"><h2 id="shopTitle">Shop bản đồ</h2><span class="wallet" id="shopCoins">0 coin</span><button id="shopClose" aria-label="Đóng shop">×</button></div>
-  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn có loài giá trị cao hơn, mỗi con hút lên cho nhiều Ngọc hơn (Ngọc x…). Map đã mua có thể quay lại bất cứ lúc nào.</p>
+  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn cho nhiều coin hơn và <b style="color:#9fe3f5">thêm 5% Ngọc mỗi quảng cáo</b> (map cuối Ngọc x1,5). Mở map bằng coin, Ngọc x tính theo map đang chơi. Map đã mua có thể quay lại bất cứ lúc nào.</p>
   <div class="maplist" id="maplist"></div></div>
 </div>
 <div class="modal" id="wallet" role="dialog" aria-modal="true" aria-labelledby="walTitle">
@@ -276,6 +276,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     // 10.000 Ngọc = 1 TON
     TON_USD: 1.05,
     // giá 1 TON (USD, 12/2026). CẬP NHẬT THƯỜNG XUYÊN: giá TON tăng mà không sửa sẽ trả quá 50%
+    MAP_GEM_STEP: 0.05,
+    // mỗi map mở khoá tăng thêm 5% Ngọc mỗi QC (map 11 = x1,5; máy chủ giới hạn tối đa x1,5)
     MIN_WITHDRAW_GEMS: 1e4,
     // rút tối thiểu 10.000 Ngọc = 1 TON
     WITHDRAW_FEE: 0.05,
@@ -469,6 +471,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   ];
   const MAP = Object.fromEntries(MAPS.map((m) => [m.id, m]));
   const curMap = () => MAP[S.map] || MAPS[0];
+  const gemMul = (m = curMap()) => Math.round((1 + CONFIG.MAP_GEM_STEP * Math.max(0, MAPS.indexOf(m))) * 100) / 100;
   const UPS = {
     speed: { name: "Động cơ", base: 120, grow: 1.13, icon: '<path d="M2 5h3v2H2Zm-1 3h4v1H1Z" fill="#8dffce"/><path d="M5 3h4v1h1v1h1v2h-1v1H9v1H5Z" fill="#74ccbb"/><path d="M6 4h2v2H6Z" fill="#dbffdb"/>' },
     beam: { name: "Tia hút", base: 150, grow: 1.13, icon: '<path d="M3 1h6v2H3Z" fill="#74ccbb"/><path d="M4 3h4l2 8H2Z" fill="#8dffce" opacity=".7"/><path d="M5 7h2v2H5Z" fill="#f4e5c4"/>' },
@@ -644,13 +647,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   const gemRoom = () => {
     rollDay();
-    if (API()) return Math.max(0, Math.round((srvQuota - S.store) * 100) / 100);
-    return Math.max(0, Math.round((CONFIG.FREE_DAILY_GEMS * (S.daysAll || 1) + (S.adsAll || 0) * gemPerAd() - (S.minedAll || 0)) * 100) / 100);
+    const k = gemMul();
+    if (API()) return Math.max(0, Math.round((srvQuota * k - S.store) * 100) / 100);
+    return Math.max(0, Math.round(((CONFIG.FREE_DAILY_GEMS * (S.daysAll || 1) + (S.adsAll || 0) * gemPerAd()) * k - (S.minedAll || 0)) * 100) / 100);
   };
   function grantGems() {
     rollDay();
     if (S.dayAds >= CONFIG.DAILY_GEM_ADS) return;
-    const g = gemPerAd();
+    const g = Math.round(gemPerAd() * gemMul() * 100) / 100;
     S.dayAds++;
     S.adsAll = (S.adsAll || 0) + 1;
     capWarned = false;
@@ -1611,7 +1615,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     refreshUI();
   }
   function refreshQuota() {
-    const r = gemRoom(), g = gemPerAd(), e = r < 0.01;
+    const r = gemRoom(), g = Math.round(gemPerAd() * gemMul() * 100) / 100, e = r < 0.01;
     $("#quotaBar").classList.toggle("empty", e);
     $("#quotaFill").style.width = (e ? 0 : Math.max(6, Math.min(100, r / Math.max(g, r) * 100))) + "%";
     $("#quotaTxt").textContent = e ? "Hết · 📺 Xem QC +" + fmtG(g) : "◆ " + fmtG(r) + " còn đào · QC +" + fmtG(g);
@@ -1918,7 +1922,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const a = document.createElement("span");
     a.textContent = m.name;
     const e = document.createElement("em");
-    e.textContent = "x" + m.mult;
+    e.textContent = "coin x" + m.mult + " · Ngọc x" + gemMul(m);
     $("#mapLabel").append(a, e);
   }
   let thumbsDone = false;
@@ -1942,7 +1946,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       meta.className = "meta";
       const mult = document.createElement("span");
       mult.className = "mult";
-      mult.textContent = "Ngọc x" + m.mult;
+      mult.textContent = "coin x" + m.mult + "\n◆ Ngọc x" + gemMul(m);
       const acts = document.createElement("div");
       acts.className = "acts";
       const b = document.createElement("button");
@@ -2077,7 +2081,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       harvesting = true;
       $("#harvest").disabled = true;
       try {
-        const j = await api("harvest", { amount: g });
+        const j = await api("harvest", { amount: g, map: S.map });
         if (!j.ok) {
           toast(j.message || "Không thu hoạch được, thử lại sau.");
           return;
@@ -2100,7 +2104,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     haptic("heavy");
     burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 40);
     float(SHIP.x, SHIP.y + 50, "+" + fmtG(g) + " Ngọc vào ví", "#9fe3f5", 12);
-    toast(g >= 0.01 ? "Đã thu hoạch " + fmtG(g) + " Ngọc vào ví! Hạn mức đào +" + fmtG(gemPerAd()) + " Ngọc." : "Đã mở thêm " + fmtG(gemPerAd()) + " Ngọc hạn mức đào. UFO tiếp tục làm việc.");
+    toast(g >= 0.01 ? "Đã thu hoạch " + fmtG(g) + " Ngọc vào ví! Hạn mức đào +" + fmtG(gemPerAd() * gemMul()) + " Ngọc." : "Đã mở thêm " + fmtG(gemPerAd() * gemMul()) + " Ngọc hạn mức đào. UFO tiếp tục làm việc.");
     if (ufo.mode === "rest") ufo.mode = "seek";
     save(true);
     refreshShip();
@@ -2400,5 +2404,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 21:50</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:01</div></body>
 </html>
