@@ -160,7 +160,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <button class="crate" id="crateBtn" hidden><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 3h10v8H1Z" fill="#3b3220"/><path d="M2 4h8v6H2Z" fill="#c3976b"/><path d="M1 3h10v2H1Zm4 0h2v8H5Z" fill="#eed09a"/></svg>THÙNG HÀNG</button>
   <button id="shipA11y" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)" aria-label="Mở tàu mẹ để thu hoạch Ngọc">Tàu mẹ</button>
-  <div class="tap-hint" id="tapHint">Chạm tàu mẹ để thu hoạch Ngọc · chạm chỗ khác để tăng tốc</div>
+  <div class="tap-hint" id="tapHint">Chạm tàu mẹ để thu hoạch coin + Ngọc · chạm chỗ khác để tăng tốc</div>
  </div>
  <section class="panel">
   <div class="ads">
@@ -208,13 +208,14 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 <div class="modal" id="ship" role="dialog" aria-modal="true" aria-labelledby="shipTitle">
  <div class="box wal"><div class="shop-head"><h2 id="shipTitle">Tàu mẹ</h2><button id="shipClose" aria-label="Đóng">×</button></div>
-  <p style="margin:0 0 6px">Mỗi lượt UFO con trở về, Ngọc được cất vào tàu mẹ. Thu hoạch để chuyển vào ví.</p>
+  <p style="margin:0 0 6px">Coin và Ngọc UFO con trộm được đều cất vào tàu mẹ. Thu hoạch để chuyển vào ví.</p>
   <div class="bal"><svg class="gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h6l3 3-6 7-6-7Z" fill="#3a6f8f"/><path d="M3 2h6l2 2-5 6-5-6Z" fill="#7fd6f0"/><path d="M4 2h4l1 2H3Z" fill="#c9f3ff"/><path d="M5 5h2v3H6Z" fill="#4fb3d6"/></svg><span id="shipStore">0</span></div>
+  <div class="bal" style="color:#f0c975;font-size:24px;margin-top:-4px">● <span id="shipCoin">0</span><small style="font-size:13px;margin-left:6px">coin</small></div>
   <div class="kv"><span>Sức chứa kho</span><b id="shipCap">1 giờ</b></div><div class="bar"><i id="shipBar" style="width:0%"></i></div>
   <div class="kv"><span id="shipLeftL">Đầy sau</span><b id="shipLeft">60 phút</b></div>
   <p id="shipQuotaNote" style="font-size:12.5px;color:#ffb18a;margin:6px 0 0" hidden>Hết hạn mức Ngọc nên UFO đang chỉ ra coin. Xem 1 quảng cáo để mở thêm hạn mức đào.</p>
   <p style="font-size:12px;margin:8px 0 12px">Tàu mẹ đầy thì UFO con <b>nghỉ</b>, không trộm thú nữa cho tới khi bạn thu hoạch. Nâng cấp "Kho tàu mẹ" để chứa lâu hơn.</p>
-  <button class="btn pri" id="harvest" style="width:100%">THU HOẠCH NGỌC VỀ VÍ</button>
+  <button class="btn pri" id="harvest" style="width:100%">THU HOẠCH VỀ VÍ</button>
   <button class="btn" id="shipAd" style="width:100%;margin-top:8px;background:#f0c975;color:#3b3220;border:0;font-weight:800;box-shadow:0 3px #a9884f">📺 XEM QC · +<span id="shipAdN">4,76</span> HẠN MỨC ĐÀO</button></div>
 </div>
 <div class="modal" id="crate" role="dialog" aria-modal="true" aria-labelledby="crTitle">
@@ -486,7 +487,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     value: { name: "Chợ đêm", base: 240, grow: 1.14, icon: '<path d="M2 2h8v2H2Z" fill="#b15d60"/><path d="M3 4h6v6H3Z" fill="#43505e"/><path d="M5 6h2v4H5Z" fill="#ffd89a"/><path d="M1 4h10v1H1Z" fill="#e5efdf"/>' }
   };
   function fresh() {
-    return { store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
+    return { storeCoin: 0, store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
   }
   let S = fresh();
   function parse(raw) {
@@ -495,7 +496,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const d = JSON.parse(raw);
       if (!d || typeof d !== "object") return null;
       const s = fresh();
-      for (const k of ["adsAll", "minedAll", "daysAll", "askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
+      for (const k of ["storeCoin", "adsAll", "minedAll", "daysAll", "askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
       for (const k in UPS) if (Number.isInteger((_a2 = d.lv) == null ? void 0 : _a2[k])) s.lv[k] = Math.max(0, Math.min(1e5, d.lv[k]));
       if (d.adProg && typeof d.adProg === "object") {
         s.adProg = {};
@@ -1418,7 +1419,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const d = moveTo(SHIP.x, SHIP.y + 52, dt);
       if (d < 10) {
         const n = ufo.cargo.length, v = cargoVal;
-        earn(v);
+        S.storeCoin = (S.storeCoin || 0) + v;
+        S.earned += v;
+        rateWin.push([performance.now(), v]);
         S.stolen += n;
         ufo.cargo = [];
         cargoVal = 0;
@@ -1435,7 +1438,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           toast("Hết hạn mức Ngọc! Chạm thanh hạn mức để xem QC mở thêm.");
         }
         burst(SHIP.x, SHIP.y + 30, "#f0c975", 26);
-        float(SHIP.x, SHIP.y + 42, "+" + fmt(v) + " coin", "#f0c975", 12);
+        float(SHIP.x, SHIP.y + 42, "+" + fmt(v) + " coin vào tàu mẹ", "#f0c975", 11);
         notify("success");
         S.deliveries++;
         if (S.deliveries % CONFIG.CRATE_EVERY === 0 && !S.crate) {
@@ -1513,10 +1516,12 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       rect(SHIP.x - 25, sy + 33, 50 * Math.min(1, f), 3, f >= 1 ? "#ffb18a" : "#9fe3f5");
       text("◆ " + fmtG(S.store), SHIP.x + 1, sy + 47, "#0b1424", 8, true);
       text("◆ " + fmtG(S.store), SHIP.x, sy + 46, "#9fe3f5", 8, true);
-      if (f < 1 && gemRoom() < 0.01 && Math.sin(t * 3) > 0) text("HẾT HẠN MỨC · XEM QC", SHIP.x, sy + 58, "#ffb18a", 7, true);
+      text("● " + fmt(Math.floor(S.storeCoin || 0)), SHIP.x + 1, sy + 57, "#0b1424", 8, true);
+      text("● " + fmt(Math.floor(S.storeCoin || 0)), SHIP.x, sy + 56, "#f0c975", 8, true);
+      if (f < 1 && gemRoom() < 0.01 && Math.sin(t * 3) > 0) text("HẾT HẠN MỨC · XEM QC", SHIP.x, sy + 68, "#ffb18a", 7, true);
       if (f >= 1) {
         glow(SHIP.x, sy, 60, "#ffb18a", 0.12 + 0.08 * Math.sin(t * 5));
-        if (Math.sin(t * 5) > 0) text("ĐẦY · CHẠM ĐỂ THU", SHIP.x, sy + 58, "#ffb18a", 7, true);
+        if (Math.sin(t * 5) > 0) text("ĐẦY · CHẠM ĐỂ THU", SHIP.x, sy + 68, "#ffb18a", 7, true);
       }
     }
     for (const g of guards) if (g.type !== "drone") drawGuard(g);
@@ -2095,16 +2100,17 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       $("#shipBar").style.width = pct + "%";
       $("#shipLeftL").textContent = left <= 0 ? "Trạng thái" : "Đầy sau";
       $("#shipLeft").textContent = left <= 0 ? "ĐẦY · UFO đang nghỉ" : dur(left / 1e3);
-      $("#harvest").disabled = S.store < 0.01 && left > 0;
+      $("#harvest").disabled = S.store < 0.01 && (S.storeCoin || 0) < 1 && left > 0;
       const room = gemRoom();
       $("#shipQuotaNote").hidden = room >= 0.01;
+      $("#shipCoin").textContent = fmt(Math.floor(S.storeCoin || 0));
       $("#shipAdN").textContent = fmtG(gemPerAd() * gemMul());
     }
   }
   let harvesting = false;
   async function harvest() {
     let g = S.store;
-    if (harvesting || g < 0.01 && !storeFull()) return;
+    if (harvesting || g < 0.01 && (S.storeCoin || 0) < 1 && !storeFull()) return;
     let sent = g, sentLeft = 0;
     if (API() && g >= 0.01) {
       harvesting = true;
@@ -2128,13 +2134,17 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     } else S.gems = Math.round((S.gems + g) * 100) / 100;
     S.gemsTotal += g;
     S.store = sentLeft;
+    const hc = Math.floor(S.storeCoin || 0);
+    S.coins += hc;
+    S.storeCoin = 0;
+    if (hc >= 1) float(SHIP.x, SHIP.y + 66, "+" + fmt(hc) + " coin vào ví", "#f0c975", 12);
     S.harvestAt = NOW();
     fullWarned = false;
     notify("success");
     haptic("heavy");
     burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 40);
     float(SHIP.x, SHIP.y + 50, "+" + fmtG(g) + " Ngọc vào ví", "#9fe3f5", 12);
-    toast(g >= 0.01 ? "Đã thu hoạch " + fmtG(g) + " Ngọc vào ví! UFO tiếp tục làm việc." : "Đã dọn kho. UFO tiếp tục làm việc.");
+    toast(hc >= 1 || g >= 0.01 ? "Đã thu hoạch " + [hc >= 1 ? fmt(hc) + " coin" : "", g >= 0.01 ? fmtG(g) + " Ngọc" : ""].filter(Boolean).join(" + ") + " vào ví!" : "Đã dọn kho. UFO tiếp tục làm việc.");
     if (ufo.mode === "rest") ufo.mode = "seek";
     save(true);
     refreshShip();
@@ -2434,5 +2444,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:21</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:29</div></body>
 </html>
