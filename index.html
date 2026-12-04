@@ -427,9 +427,12 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       rollDay();
       S.dst.ads++;
       if (API()) {
-        float(180, G - 200, "Đang mở thêm Ngọc…", "#9fe3f5", 9);
-        setTimeout(syncState, 2500);
-        setTimeout(syncState, 9e3);
+        adPending++;
+        adPendAt = Date.now();
+        capWarned = false;
+        float(180, G - 200, "+" + fmtG(gemPerAd() * gemMul()) + " Ngọc hạn mức đào", "#9fe3f5", 9);
+        refreshQuota();
+        pollAds();
       } else grantGems();
     } else toast(adErr ? String(adErr && adErr.message) === "timeout" ? "Quảng cáo không phản hồi, thử lại sau." : "Hiện chưa có quảng cáo phù hợp, thử lại sau ít phút." : "Chưa xem hết quảng cáo, chưa nhận thưởng.");
     refreshUI();
@@ -604,7 +607,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   let capWarned = false, fullWarned = false;
   const API = () => !!(CONFIG.API_URL && inTG);
-  let srvQuota = 0, srvRefClaimed = {};
+  let srvQuota = 0, srvRefClaimed = {}, srvDayAds = null, adPending = 0, adPendAt = 0, adPolling = false;
   async function api(path, body = {}) {
     const r = await fetch(CONFIG.API_URL.replace(/\/$/, "") + "/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(__spreadValues({ initData: tg.initData }, body)) });
     const j = await r.json().catch(() => ({ ok: false }));
@@ -615,6 +618,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     if (!j || !j.ok) return;
     if (Number.isFinite(j.gems)) S.gems = j.gems;
     if (Number.isFinite(j.quota)) srvQuota = j.quota;
+    if (Number.isFinite(j.dayAds)) {
+      if (srvDayAds != null && j.dayAds > srvDayAds) adPending = Math.max(0, adPending - (j.dayAds - srvDayAds));
+      srvDayAds = j.dayAds;
+    }
+    if (adPending && Date.now() - adPendAt > 18e4) adPending = 0;
     if (Number.isInteger(j.invites)) S.invites = j.invites;
     if (j.refClaimed) srvRefClaimed = j.refClaimed;
     if (Number.isFinite(j.dayAds)) S.dayAds = j.dayAds;
@@ -641,6 +649,19 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     } catch (e) {
     }
   }
+  async function pollAds() {
+    if (adPolling) return;
+    adPolling = true;
+    try {
+      for (let k = 0; k < 40 && adPending > 0; k++) {
+        await new Promise((z) => setTimeout(z, k < 10 ? 2e3 : 5e3));
+        await syncState();
+        refreshQuota();
+      }
+    } finally {
+      adPolling = false;
+    }
+  }
   async function syncState() {
     if (!API()) return;
     try {
@@ -651,7 +672,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   const gemRoom = () => {
     rollDay();
     const k = gemMul();
-    if (API()) return Math.max(0, Math.round((srvQuota * k - S.store) * 100) / 100);
+    if (API()) return Math.max(0, Math.round(((srvQuota + adPending * gemPerAd()) * k - S.store) * 100) / 100);
     return Math.max(0, Math.round(((CONFIG.FREE_DAILY_GEMS * (S.daysAll || 1) + (S.adsAll || 0) * gemPerAd()) * k - (S.minedAll || 0)) * 100) / 100);
   };
   function grantGems() {
@@ -2086,6 +2107,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       return;
     }
     g = S.store;
+    let sent = g, sentLeft = 0;
     if (API() && g >= 0.01) {
       harvesting = true;
       $("#harvest").disabled = true;
@@ -2097,6 +2119,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         }
         applySrv(j);
         g = j.credited;
+        sentLeft = Math.max(0, Math.round((sent - g) * 100) / 100);
       } catch (e) {
         toast("Không kết nối được máy chủ, thử lại sau.");
         return;
@@ -2106,7 +2129,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       }
     } else S.gems = Math.round((S.gems + g) * 100) / 100;
     S.gemsTotal += g;
-    S.store = 0;
+    S.store = sentLeft;
     S.harvestAt = NOW();
     fullWarned = false;
     notify("success");
@@ -2413,5 +2436,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:06</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:07</div></body>
 </html>
