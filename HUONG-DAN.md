@@ -206,3 +206,10 @@ Không chia sẻ ADMIN_KEY cho ai. Nếu lộ, đổi giá trị ở Cloudflare 
 
 ### Trang quản trị
 `https://ufo-trom-bo.loankoko9988.workers.dev/admin?key=<ADMIN_KEY>` — thống kê người chơi, lãi/lỗ, duyệt rút TON bằng nút bấm, dung lượng dữ liệu.
+
+### Chatbot Telegram (@UfoTromBoBot)
+- /start → gửi ảnh + lời giới thiệu + nút "Chơi ngay", "Mời bạn bè". /stop → tắt nhắc nhở.
+- Nhắc nhở mỗi tối 19:00–19:55 giờ VN (Cron Trigger `*/5 12 * * *`), 7 nội dung xoay vòng theo ngày.
+- Người chơi mở game lần đầu sẽ được hỏi cho phép bot nhắn tin; đồng ý là nhận nhắc nhở.
+- Cần secret `BOT_TOKEN` trong Cloudflare. Sau khi thêm, vào trang quản trị bấm "Cài đặt lại webhook bot".
+- Trang quản trị mới: https://loankoko9988-pixel.github.io/ufo-trom-bo/admin.html#key=<ADMIN_KEY> (link cũ /admin?key=… tự chuyển sang).
