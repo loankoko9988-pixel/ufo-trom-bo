@@ -12,11 +12,11 @@ const CFG = {
   ALLOWED_ORIGIN: 'https://loankoko9988-pixel.github.io',
   AD_CPM_USD: 1.0,
   PAYOUT_SHARE: 0.5,
-  TON_USD: 1.5,
+  TON_USD: 1.05,
   GEM_PER_TON: 10000,
   FREE_DAILY_GEMS: 1,
   DAILY_GEM_ADS: 1e9, // không giới hạn số QC mỗi ngày
-  MIN_WITHDRAW_GEMS: 10000,
+  MIN_WITHDRAW_GEMS: 2000,
   WITHDRAW_FEE: 0.05,
   REF_QUALIFY_ADS: 10,
   REF_REWARDS: { 1: 10, 3: 20, 10: 70, 25: 150, 50: 250 },
@@ -113,7 +113,7 @@ export default {
       const uid = String(tg.user.id);
       const u = await getUser(env, uid);
       let dirty = rollDay(u);
-      const quota = () => Math.max(0, r2(CFG.FREE_DAILY_GEMS + u.dayAds * gemPerAd() - u.dayGems));
+      const quota = () => Math.max(0, r2((u.adsTotal || 0) * gemPerAd() + CFG.FREE_DAILY_GEMS * (u.days || 1) - (u.hv || 0)));
       const state = () => ({ ok: true, gems: u.gems, quota: quota(), dayAds: u.dayAds, invites: u.invites || 0, refClaimed: u.refClaimed || {}, gemPerAd: gemPerAd() });
 
       switch (url.pathname) {
@@ -141,7 +141,7 @@ export default {
           const want = Math.max(0, Number(body.amount) || 0);
           const credited = Math.min(r2(want), quota());
           if (credited > 0 || dirty) {
-            u.gems = r2(u.gems + credited); u.dayGems = r2(u.dayGems + credited); u.earned = r2((u.earned || 0) + credited);
+            u.gems = r2(u.gems + credited); u.hv = r2((u.hv || 0) + credited); u.dayGems = r2(u.dayGems + credited); u.earned = r2((u.earned || 0) + credited);
             await putUser(env, uid, u);
           }
           return json({ ...state(), credited });
@@ -261,7 +261,9 @@ async function runReminders(env, shard) {
 }
 
 async function getUser(env, uid) {
-  return (await env.DB.get('u:' + uid, 'json')) || { gems: 0, day: '', dayAds: 0, dayGems: 0, invites: 0, adsTotal: 0, created: Date.now() };
+  const u = (await env.DB.get('u:' + uid, 'json')) || { gems: 0, day: '', dayAds: 0, dayGems: 0, invites: 0, adsTotal: 0, created: Date.now() };
+  if (u.hv == null) u.hv = Math.max(0, (u.earned || 0) - (u.refGems || 0)), u.days = u.day ? 1 : 0;
+  return u;
 }
 // Mỗi lần ghi kèm "metadata" tóm tắt để trang quản trị đếm nhanh mà không phải đọc từng người.
 async function putUser(env, uid, u) {
@@ -273,7 +275,7 @@ async function putW(env, id, w) {
   const s = JSON.stringify(w);
   await env.DB.put(id, s, { metadata: { st: w.status, g: w.gems, t: w.ton, z: s.length } });
 }
-function rollDay(u) { const d = dayKey(); if (u.day !== d) { u.day = d; u.dayAds = 0; u.dayGems = 0; return true; } return false; }
+function rollDay(u) { const d = dayKey(); if (u.day !== d) { u.day = d; u.dayAds = 0; u.dayGems = 0; u.days = (u.days || 0) + 1; return true; } return false; }
 
 async function listAll(env, prefix) {
   const out = []; let cursor;

@@ -180,9 +180,9 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
   <div class="kv"><span>Đã trộm</span><b id="stolen">0</b></div>
   <div class="swap"><div class="kv"><span>Đổi Ngọc sang Coin</span><b id="swRate">1 Ngọc = 10 coin</b></div>
    <div class="sw"><button id="sw50">1</button><button id="sw500">10</button><button id="swAll">TẤT CẢ</button></div></div>
-  <div class="swap" id="wdBox"><div class="kv"><span><b style="color:#9fe3f5">Rút về ví TON</b></span><b id="tonAmt" style="color:#9fe3f5;font-weight:600;font-size:12px">Tối thiểu 10.000</b></div>
+  <div class="swap" id="wdBox"><div class="kv"><span><b style="color:#9fe3f5">Rút về ví TON</b></span><b id="tonAmt" style="color:#9fe3f5;font-weight:600;font-size:12px">Tối thiểu 2.000</b></div>
    <label for="wdAmt" style="display:block;text-align:left;font-size:12.5px;color:#cfe0c8;margin:8px 0 4px">Số Ngọc cần rút</label>
-   <div style="display:flex;gap:6px"><input id="wdAmt" type="number" inputmode="numeric" min="0" step="1" placeholder="Tối thiểu 10.000" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #7fd6f066;background:#132a35;color:#eef2dc;font-size:16px;padding:8px 10px"><button id="wdMax" style="min-width:64px;border-radius:10px;border:0;background:#9fd8f0;color:#10303f;font-weight:800;font-size:13px">TỐI ĐA</button></div>
+   <div style="display:flex;gap:6px"><input id="wdAmt" type="number" inputmode="numeric" min="0" step="1" placeholder="Tối thiểu 2.000" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #7fd6f066;background:#132a35;color:#eef2dc;font-size:16px;padding:8px 10px"><button id="wdMax" style="min-width:64px;border-radius:10px;border:0;background:#9fd8f0;color:#10303f;font-weight:800;font-size:13px">TỐI ĐA</button></div>
    <div class="kv" style="margin-top:6px"><span>Phí rút (<span id="wdFeePct">5%</span>)</span><b id="wdFee">0 Ngọc</b></div>
    <div class="kv"><span>Bạn nhận</span><b id="wdNet" style="color:#9fe3f5">0 TON</b></div>
    <label for="tonAddr" style="display:block;text-align:left;font-size:12.5px;color:#cfe0c8;margin:8px 0 4px">Địa chỉ ví TON</label>
@@ -240,11 +240,11 @@ const CONFIG={
  SWAP_SECONDS_PER_AD:300,      // số Ngọc của 1 QC đổi được ~5 phút thu nhập coin
  SWAP_MIN:100,                 // tối thiểu 100 Coin / 1 Ngọc
  GEM_PER_TON:10000,            // 10.000 Ngọc = 1 TON
- TON_USD:1.5,                  // giá 1 TON (USD). CẬP NHẬT THƯỜNG XUYÊN: giá TON tăng mà không sửa sẽ trả quá 50%
- MIN_WITHDRAW_GEMS:10000,      // rút tối thiểu 10.000 Ngọc = 1 TON
+ TON_USD:1.05,                 // giá 1 TON (USD, 12/2026). CẬP NHẬT THƯỜNG XUYÊN: giá TON tăng mà không sửa sẽ trả quá 50%
+ MIN_WITHDRAW_GEMS:2000,       // rút tối thiểu 2.000 Ngọc = 0,2 TON
  WITHDRAW_FEE:.05,             // phí rút 5% (giữ lại, không trả)
  FREE_DAILY_GEMS:1,            // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
- STEAL_GEM_RATE:.02,           // Ngọc mỗi con = 0,02 × √(giá loài × Chợ đêm) × hệ số map
+ STEAL_GEM_RATE:.1,            // Ngọc mỗi con = 0,1 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
  AD_TIMEOUT:75,                // giây: quảng cáo không phản hồi thì mở khoá lại các nút
   DAILY_GEM_ADS:1e9,            // không giới hạn số QC mỗi ngày (mỗi QC mở thêm hạn mức Ngọc)
  API_URL:'https://ufo-trom-bo.loankoko9988.workers.dev',                   // địa chỉ máy chủ Cloudflare Worker (vd 'https://ufo-trom-bo.xxx.workers.dev'). Trống = chạy offline, chưa rút được
@@ -323,7 +323,7 @@ const UPS={
 function fresh(){return {store:0,harvestAt:NOW(),gemRate:0,freeUpAds:0,dst:{ads:0,steal:0,ups:0,share:0},claimD:{},claimA:{},invites:0,refBonus:false,tonAddr:'',dayGems:0,swapped:0,gems:0,gemsTotal:0,day:'',dayAds:0,streak:0,lastDay:'',superUntil:0,freeUpAt:0,deliveries:0,crate:false,maps:['m1'],map:'m1',coins:0,stolen:0,earned:0,lv:{speed:0,beam:0,cargo:0,value:0},adProg:{},boostUntil:0,bagAt:0,rate:0,savedAt:NOW()}}
 let S=fresh();
 function parse(raw){try{const d=JSON.parse(raw);if(!d||typeof d!=='object')return null;const s=fresh();
- for(const k of['askedPm','coins','stolen','earned','boostUntil','bagAt','rate','savedAt','dayGems','swapped','gems','gemsTotal','dayAds','streak','superUntil','freeUpAt','freeUpAds','gemRate','store','harvestAt','deliveries'])if(Number.isFinite(d[k])&&d[k]>=0)s[k]=d[k];
+ for(const k of['adsAll','minedAll','daysAll','askedPm','coins','stolen','earned','boostUntil','bagAt','rate','savedAt','dayGems','swapped','gems','gemsTotal','dayAds','streak','superUntil','freeUpAt','freeUpAds','gemRate','store','harvestAt','deliveries'])if(Number.isFinite(d[k])&&d[k]>=0)s[k]=d[k];
  for(const k in UPS)if(Number.isInteger(d.lv?.[k]))s.lv[k]=Math.max(0,Math.min(1e5,d.lv[k]));if(d.adProg&&typeof d.adProg==='object'){s.adProg={};for(const k in UPS)if(Number.isInteger(d.adProg[k])&&d.adProg[k]>=0)s.adProg[k]=Math.min(d.adProg[k],99)}
  if(Array.isArray(d.maps))s.maps=['m1',...new Set(d.maps.filter(id=>MAP[id]&&id!=='m1'))];if(s.maps.includes(d.map))s.map=d.map;if(d.dst&&typeof d.dst==='object')for(const k of['ads','steal','ups','share'])if(Number.isFinite(d.dst[k]))s.dst[k]=d.dst[k];for(const k of['claimD','claimA'])if(d[k]&&typeof d[k]==='object')for(const id in d[k])if(d[k][id]===true)s[k][id]=true;if(Number.isInteger(d.invites)&&d.invites>=0)s.invites=d.invites;s.refBonus=d.refBonus===true;
  for(const k of['day','lastDay'])if(typeof d[k]==='string')s[k]=d[k];if(typeof d.tonAddr==='string')s.tonAddr=d.tonAddr.slice(0,80);s.crate=d.crate===true;return s}catch{return null}}
@@ -357,15 +357,15 @@ const toTon=n=>n/CONFIG.GEM_PER_TON;
 const bagReward=()=>Math.max(10,Math.round((S.rate||0.3)*30));  // ~30 giây thu nhập
 const today=()=>{const d=new Date(NOW());return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const gemPerAd=()=>Math.floor(CONFIG.AD_CPM_USD/1000*CONFIG.PAYOUT_SHARE/CONFIG.TON_USD*CONFIG.GEM_PER_TON*100)/100; // 50% doanh thu, quy ra Ngọc theo giá TON
-function rollDay(){const d=today();if(S.day!==d){S.day=d;S.dayAds=0;S.dayGems=0;S.dst={ads:0,steal:0,ups:0,share:0};S.claimD={};capWarned=false}}
+function rollDay(){const d=today();if(S.day!==d){S.day=d;S.dayAds=0;S.dayGems=0;S.daysAll=(S.daysAll||0)+1;S.dst={ads:0,steal:0,ups:0,share:0};S.claimD={};capWarned=false}}
 let capWarned=false,fullWarned=false;
 const API=()=>!!(CONFIG.API_URL&&inTG);let srvQuota=0,srvRefClaimed={};
 async function api(path,body={}){const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,...body})});const j=await r.json().catch(()=>({ok:false}));if(r.status===401)toast(j.message||'Phiên hết hạn, hãy mở lại game.');return j}
 function applySrv(j){if(!j||!j.ok)return;if(Number.isFinite(j.gems))S.gems=j.gems;if(Number.isFinite(j.quota))srvQuota=j.quota;if(Number.isInteger(j.invites))S.invites=j.invites;if(j.refClaimed)srvRefClaimed=j.refClaimed;if(Number.isFinite(j.dayAds))S.dayAds=j.dayAds;save();refreshHUD()}
 function askPm(){try{const u=tg?.initDataUnsafe?.user;if(!API()||!u||u.allows_write_to_pm||S.askedPm||!tg.requestWriteAccess)return;setTimeout(()=>{if(S.askedPm)return;S.askedPm=1;save();tg.requestWriteAccess(ok=>{if(ok){api('subscribe').catch(()=>{});toast('Đã bật nhắc nhở hằng ngày từ bot 🔔')}})},20000)}catch{}}
 async function syncState(){if(!API())return;try{applySrv(await api('state'))}catch{}}
-const gemRoom=()=>{rollDay();if(API())return Math.max(0,Math.round((srvQuota-S.store)*100)/100);return Math.max(0,CONFIG.FREE_DAILY_GEMS+S.dayAds*gemPerAd()-S.dayGems)};
-function grantGems(){rollDay();if(S.dayAds>=CONFIG.DAILY_GEM_ADS)return;const g=gemPerAd();S.dayAds++;capWarned=false;float(180,G-200,'UFO trộm thêm được '+fmtG(g)+' Ngọc','#9fe3f5',9);save()}
+const gemRoom=()=>{rollDay();if(API())return Math.max(0,Math.round((srvQuota-S.store)*100)/100);return Math.max(0,Math.round((CONFIG.FREE_DAILY_GEMS*(S.daysAll||1)+(S.adsAll||0)*gemPerAd()-(S.minedAll||0))*100)/100)};
+function grantGems(){rollDay();if(S.dayAds>=CONFIG.DAILY_GEM_ADS)return;const g=gemPerAd();S.dayAds++;S.adsAll=(S.adsAll||0)+1;capWarned=false;float(180,G-200,'UFO trộm thêm được '+fmtG(g)+' Ngọc','#9fe3f5',9);save()}
 function fmt(n){n=Math.floor(n);if(n<1000)return String(n);const u=['K','M','B','T','Qa'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):Math.floor(n))+u[i]}
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
@@ -486,7 +486,7 @@ function update(dt){t+=dt;turbo=Math.max(0,turbo-dt);shieldT=Math.max(0,shieldT-
   if(c.y<ufo.y+12){animals.splice(animals.indexOf(c),1);ufo.cargo.push(c.k);cargoVal+=valueOf(c.k);S.dst.steal++;burst(ufo.x,ufo.y,'#bfee9c',10);{const pot=Math.max(.01,Math.round(CONFIG.STEAL_GEM_RATE*Math.sqrt(c.k.val*valMul(S.lv.value))*curMap().mult*100)/100);rateWinG.push([performance.now(),pot]);cargoGem+=pot;float(ufo.x,ufo.y-26,'+1 '+c.k.name,'#c4ee9c',8)}ufo.target=null;
    ufo.mode=ufo.cargo.length>=capacity()?'return':'seek';refreshHUD()}}}
  else if(ufo.mode==='return'){const d=moveTo(SHIP.x,SHIP.y+52,dt);if(d<10){const n=ufo.cargo.length,v=cargoVal;earn(v);S.stolen+=n;ufo.cargo=[];cargoVal=0;
-   const g=storeFull()?0:Math.min(gemRoom(),Math.round(cargoGem*100)/100);cargoGem=0;if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100;float(SHIP.x,SHIP.y+58,'+'+fmtG(g)+' Ngọc vào tàu mẹ','#9fe3f5',10);burst(SHIP.x,SHIP.y+20,'#9fe3f5',14)}else if(gemRoom()<.01&&!capWarned){capWarned=true;toast('Hết hạn mức Ngọc hôm nay. Xem quảng cáo bất kỳ để mở thêm!')}
+   const g=storeFull()?0:Math.min(gemRoom(),Math.round(cargoGem*100)/100);cargoGem=0;if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100;S.minedAll=Math.round(((S.minedAll||0)+g)*100)/100;float(SHIP.x,SHIP.y+58,'+'+fmtG(g)+' Ngọc vào tàu mẹ','#9fe3f5',10);burst(SHIP.x,SHIP.y+20,'#9fe3f5',14)}else if(gemRoom()<.01&&!capWarned){capWarned=true;toast('Hết hạn mức Ngọc hôm nay. Xem quảng cáo bất kỳ để mở thêm!')}
    burst(SHIP.x,SHIP.y+30,'#f0c975',26);float(SHIP.x,SHIP.y+42,'+'+fmt(v)+' coin','#f0c975',12);notify('success');
    S.deliveries++;if(S.deliveries%CONFIG.CRATE_EVERY===0&&!S.crate){S.crate=true;toast('Tàu mẹ thả thùng hàng! Bấm để mở.')}ufo.mode=storeFull()?'rest':'seek';if(ufo.mode==='rest'&&!fullWarned){fullWarned=true;toast('Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.')}
    refreshUI()}}
@@ -577,7 +577,7 @@ function offerOffline(sec){if(sec<60||(!S.rate&&!S.gemRate))return;const storeSe
  $('#offTitle').textContent='UFO đào AFK '+dur(s)+'!';$('#offCopy').textContent='Trong lúc bạn offline, UFO vẫn tự trộm thú'+(sec>CONFIG.OFFLINE_CAP?' (tối đa '+dur(CONFIG.OFFLINE_CAP)+')':'')+'.';
  const room=gemRoom(),g=Math.min(room,pendingGem);$('#offAmount').innerHTML='';const c=document.createElement('div');c.textContent='+'+fmt(amt)+' coin';const gd=document.createElement('div');gd.style.cssText='color:#9fe3f5;font-size:24px';gd.textContent='+'+fmtG(g)+' Ngọc vào tàu mẹ';$('#offAmount').append(c,gd);{const n=document.createElement('div');n.style.cssText='font-size:12px;color:#b8cbbd;font-weight:500;margin-top:4px';n.textContent=pendingGem>room+.01?'Đã chạm hạn mức Ngọc hôm nay. Xem quảng cáo để mở thêm.':storeSec<Math.min(sec,CONFIG.OFFLINE_CAP)?'Tàu mẹ đầy giữa chừng nên UFO đã nghỉ. Nhớ thu hoạch thường xuyên!':'Chạm vào tàu mẹ để thu hoạch Ngọc về ví.';$('#offAmount').append(n)}
  $('#offAd').textContent='XEM QC · NHẬN X3 COIN';$('#offline').classList.add('open')}
-function closeOff(mult){earn(pendingOff*mult,false);const g=Math.min(gemRoom(),pendingGem);if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100}pendingOff=0;pendingGem=0;$('#offline').classList.remove('open');save();refreshUI();setTimeout(checkDaily,400)}
+function closeOff(mult){earn(pendingOff*mult,false);const g=Math.min(gemRoom(),pendingGem);if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100;S.minedAll=Math.round(((S.minedAll||0)+g)*100)/100}pendingOff=0;pendingGem=0;$('#offline').classList.remove('open');save();refreshUI();setTimeout(checkDaily,400)}
 $('#offTake').onclick=()=>closeOff(1);
 $('#offAd').onclick=async()=>{$('#offline').classList.remove('open');const ok=await showAd();closeOff(ok?3:1)};
 let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=NOW();save(true)}else{last=performance.now();if(hiddenAt&&!pendingOff)offerOffline((NOW()-hiddenAt)/1000);hiddenAt=0}});
