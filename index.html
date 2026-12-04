@@ -180,9 +180,9 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
   <div class="kv"><span>Đã trộm</span><b id="stolen">0</b></div>
   <div class="swap"><div class="kv"><span>Đổi Ngọc sang Coin</span><b id="swRate">1 Ngọc = 10 coin</b></div>
    <div class="sw"><button id="sw50">1</button><button id="sw500">10</button><button id="swAll">TẤT CẢ</button></div></div>
-  <div class="swap" id="wdBox"><div class="kv"><span><b style="color:#9fe3f5">Rút về ví TON</b></span><b id="tonAmt" style="color:#9fe3f5;font-weight:600;font-size:12px">Tối thiểu 2.000</b></div>
+  <div class="swap" id="wdBox"><div class="kv"><span><b style="color:#9fe3f5">Rút về ví TON</b></span><b id="tonAmt" style="color:#9fe3f5;font-weight:600;font-size:12px">Tối thiểu 10.000</b></div>
    <label for="wdAmt" style="display:block;text-align:left;font-size:12.5px;color:#cfe0c8;margin:8px 0 4px">Số Ngọc cần rút</label>
-   <div style="display:flex;gap:6px"><input id="wdAmt" type="number" inputmode="numeric" min="0" step="1" placeholder="Tối thiểu 2.000" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #7fd6f066;background:#132a35;color:#eef2dc;font-size:16px;padding:8px 10px"><button id="wdMax" style="min-width:64px;border-radius:10px;border:0;background:#9fd8f0;color:#10303f;font-weight:800;font-size:13px">TỐI ĐA</button></div>
+   <div style="display:flex;gap:6px"><input id="wdAmt" type="number" inputmode="numeric" min="0" step="1" placeholder="Tối thiểu 10.000" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #7fd6f066;background:#132a35;color:#eef2dc;font-size:16px;padding:8px 10px"><button id="wdMax" style="min-width:64px;border-radius:10px;border:0;background:#9fd8f0;color:#10303f;font-weight:800;font-size:13px">TỐI ĐA</button></div>
    <div class="kv" style="margin-top:6px"><span>Phí rút (<span id="wdFeePct">5%</span>)</span><b id="wdFee">0 Ngọc</b></div>
    <div class="kv"><span>Bạn nhận</span><b id="wdNet" style="color:#9fe3f5">0 TON</b></div>
    <label for="tonAddr" style="display:block;text-align:left;font-size:12.5px;color:#cfe0c8;margin:8px 0 4px">Địa chỉ ví TON</label>
@@ -271,8 +271,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     // 10.000 Ngọc = 1 TON
     TON_USD: 1.05,
     // giá 1 TON (USD, 12/2026). CẬP NHẬT THƯỜNG XUYÊN: giá TON tăng mà không sửa sẽ trả quá 50%
-    MIN_WITHDRAW_GEMS: 2e3,
-    // rút tối thiểu 2.000 Ngọc = 0,2 TON
+    MIN_WITHDRAW_GEMS: 1e4,
+    // rút tối thiểu 10.000 Ngọc = 1 TON
     WITHDRAW_FEE: 0.05,
     // phí rút 5% (giữ lại, không trả)
     FREE_DAILY_GEMS: 1,
@@ -2387,5 +2387,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 20:58</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 21:14</div></body>
 </html>
