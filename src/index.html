@@ -224,7 +224,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 
 <script>
-{
+(function(){
 'use strict';
 /* ===== ĐỒNG HỒ: lấy giờ máy chủ Telegram (auth_date) để người chơi không đổi giờ điện thoại gian lận ===== */
 const _t0=performance.now(),_base=(()=>{const a=Number(window.Telegram?.WebApp?.initDataUnsafe?.auth_date);return a>1e9?a*1000:Date.now()})();
@@ -665,7 +665,7 @@ buildUps();fitStage();if(window.ResizeObserver){const stageRO=new ResizeObserver
 load(s=>{if(s){const away=(NOW()-s.savedAt)/1000;S=s;offerOffline(away)}buildBackdrop();setupGuards();for(let i=0;i<5;i++)spawnAnimal(true);updateMapBtn();rollDay();refWelcome();syncState();askPm();if(!pendingOff)checkDaily();
  const name=tg?.initDataUnsafe?.user?.first_name;toast(name?`Chào ${name}! UFO đã sẵn sàng.`:'UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!');refreshUI();requestAnimationFrame(frame)});
 window.ufoDebug={state:()=>({...S,cargo:ufo.cargo.length,mode:ufo.mode,animals:animals.length,bullets:bullets.length})};
-}
+})();
 </script>
 </body>
 </html>

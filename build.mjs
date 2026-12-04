@@ -8,6 +8,7 @@ const BUILD_VER = new Date(Date.now() + 7 * 3600e3).toISOString().slice(5, 16).r
 let n = 0;
 const out = src.replace(/<script>([\s\S]*?)<\/script>/g, (m, code) => {
   n++;
+  // Bọc trong hàm để trình duyệt cũ (iOS 12) không vấp lỗi phạm vi biến của khối {...}
   const js = transformSync(code, { loader: 'js', target: ['es2017', 'safari11', 'chrome61'], charset: 'utf8', legalComments: 'none' }).code;
   return '<script>' + POLY + js.replace(/<\/script/gi, '<\\/script') + '</script>';
 });

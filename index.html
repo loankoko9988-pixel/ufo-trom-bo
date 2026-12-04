@@ -242,1464 +242,9 @@ var __spreadValues = (a, b) => {
   return a;
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-var _a, _b, _c, _d, _e, _f, _g, _h, _i;
-{
-  let initAds2 = function() {
-    try {
-      if (!inTG || !window.Adsgram) return;
-      if (!adCtl && CONFIG.ADSGRAM_BLOCK_ID) adCtl = window.Adsgram.init({ blockId: CONFIG.ADSGRAM_BLOCK_ID });
-      if (!adInt && CONFIG.INTERSTITIAL_BLOCK_ID) adInt = window.Adsgram.init({ blockId: CONFIG.INTERSTITIAL_BLOCK_ID });
-    } catch (e) {
-    }
-  }, interstitial2 = function() {
-    initAds2();
-    if (!adInt || adBusy || NOW() - lastInt < CONFIG.INTERSTITIAL_GAP * 1e3) return;
-    lastInt = NOW();
-    adInt.show().catch(() => {
-    });
-  }, demoAd2 = function() {
-    return new Promise((res) => {
-      const el = $("#adscreen");
-      let n = 5;
-      $("#adCount").textContent = n;
-      el.classList.add("open");
-      const iv = setInterval(() => {
-        n--;
-        $("#adCount").textContent = Math.max(0, n);
-        if (n <= 0) {
-          done(true);
-        }
-      }, 1e3);
-      function done(ok) {
-        clearInterval(iv);
-        el.classList.remove("open");
-        $("#adSkip").onclick = null;
-        res(ok);
-      }
-      $("#adSkip").onclick = () => done(false);
-    });
-  }, fresh2 = function() {
-    return { store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
-  }, parse2 = function(raw) {
-    var _a2;
-    try {
-      const d = JSON.parse(raw);
-      if (!d || typeof d !== "object") return null;
-      const s = fresh2();
-      for (const k of ["askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
-      for (const k in UPS) if (Number.isInteger((_a2 = d.lv) == null ? void 0 : _a2[k])) s.lv[k] = Math.max(0, Math.min(1e5, d.lv[k]));
-      if (d.adProg && typeof d.adProg === "object") {
-        s.adProg = {};
-        for (const k in UPS) if (Number.isInteger(d.adProg[k]) && d.adProg[k] >= 0) s.adProg[k] = Math.min(d.adProg[k], 99);
-      }
-      if (Array.isArray(d.maps)) s.maps = ["m1", ...new Set(d.maps.filter((id) => MAP[id] && id !== "m1"))];
-      if (s.maps.includes(d.map)) s.map = d.map;
-      if (d.dst && typeof d.dst === "object") {
-        for (const k of ["ads", "steal", "ups", "share"]) if (Number.isFinite(d.dst[k])) s.dst[k] = d.dst[k];
-      }
-      for (const k of ["claimD", "claimA"]) if (d[k] && typeof d[k] === "object") {
-        for (const id in d[k]) if (d[k][id] === true) s[k][id] = true;
-      }
-      if (Number.isInteger(d.invites) && d.invites >= 0) s.invites = d.invites;
-      s.refBonus = d.refBonus === true;
-      for (const k of ["day", "lastDay"]) if (typeof d[k] === "string") s[k] = d[k];
-      if (typeof d.tonAddr === "string") s.tonAddr = d.tonAddr.slice(0, 80);
-      s.crate = d.crate === true;
-      return s;
-    } catch (e) {
-      return null;
-    }
-  }, save2 = function(force = false) {
-    S.savedAt = NOW();
-    const raw = JSON.stringify(S);
-    try {
-      localStorage.setItem(KEY, raw);
-    } catch (e) {
-    }
-    if (cloud && (force || NOW() - lastCloud > 3e4) && raw.length < 4e3) {
-      lastCloud = NOW();
-      try {
-        cloud.setItem(KEY, raw, () => {
-        });
-      } catch (e) {
-      }
-    }
-  }, load2 = function(cb) {
-    let local = null;
-    try {
-      local = parse2(localStorage.getItem(KEY));
-    } catch (e) {
-    }
-    if (!cloud) {
-      cb(local);
-      return;
-    }
-    let done = false;
-    const fin = (s) => {
-      if (done) return;
-      done = true;
-      cb(s);
-    };
-    setTimeout(() => fin(local), 1500);
-    try {
-      cloud.getItem(KEY, (err, val) => {
-        const c = !err && val ? parse2(val) : null;
-        fin(c && (!local || c.savedAt > local.savedAt) ? c : local);
-      });
-    } catch (e) {
-      fin(local);
-    }
-  }, rollDay2 = function() {
-    const d = today();
-    if (S.day !== d) {
-      S.day = d;
-      S.dayAds = 0;
-      S.dayGems = 0;
-      S.dst = { ads: 0, steal: 0, ups: 0, share: 0 };
-      S.claimD = {};
-      capWarned = false;
-    }
-  }, applySrv2 = function(j) {
-    if (!j || !j.ok) return;
-    if (Number.isFinite(j.gems)) S.gems = j.gems;
-    if (Number.isFinite(j.quota)) srvQuota = j.quota;
-    if (Number.isInteger(j.invites)) S.invites = j.invites;
-    if (j.refClaimed) srvRefClaimed = j.refClaimed;
-    if (Number.isFinite(j.dayAds)) S.dayAds = j.dayAds;
-    save2();
-    refreshHUD2();
-  }, askPm2 = function() {
-    var _a2;
-    try {
-      const u = (_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user;
-      if (!API() || !u || u.allows_write_to_pm || S.askedPm || !tg.requestWriteAccess) return;
-      setTimeout(() => {
-        if (S.askedPm) return;
-        S.askedPm = 1;
-        save2();
-        tg.requestWriteAccess((ok) => {
-          if (ok) {
-            api("subscribe").catch(() => {
-            });
-            toast2("Đã bật nhắc nhở hằng ngày từ bot 🔔");
-          }
-        });
-      }, 2e4);
-    } catch (e) {
-    }
-  }, grantGems2 = function() {
-    rollDay2();
-    if (S.dayAds >= CONFIG.DAILY_GEM_ADS) return;
-    const g = gemPerAd();
-    S.dayAds++;
-    capWarned = false;
-    float2(180, G - 200, "UFO trộm thêm được " + fmtG(g) + " Ngọc", "#9fe3f5", 9);
-    save2();
-  }, fmt2 = function(n) {
-    n = Math.floor(n);
-    if (n < 1e3) return String(n);
-    const u = ["K", "M", "B", "T", "Qa"];
-    let i = -1;
-    while (n >= 1e3 && i < u.length - 1) {
-      n /= 1e3;
-      i++;
-    }
-    return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i];
-  }, fitStage2 = function() {
-    const st = $("#stage"), r = st.clientHeight / Math.max(1, st.clientWidth);
-    const nh = Math.round(Math.max(330, Math.min(760, W * r)));
-    if (nh === H && backdrop) return;
-    H = nh;
-    G = H - 64;
-    BEAM_Y = G - 140;
-    canvas.height = H;
-    ctx.imageSmoothingEnabled = false;
-    buildBackdrop2();
-    for (const c of animals) if (!c.air) c.y = c.kind === "fish" ? G - 5 : G - 8;
-  }, rect2 = function(x, y, w, h, c) {
-    ctx.fillStyle = c;
-    ctx.fillRect(Math.round(x), Math.round(y), w, h);
-  }, poly2 = function(p, c) {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
-    ctx.closePath();
-    ctx.fill();
-  }, oval2 = function(x, y, rx, ry, c) {
-    for (let r = -Math.ceil(ry); r <= ry; r++) {
-      const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - r * r / (ry * ry))));
-      if (w) rect2(x - w, y + r, w * 2, 1, c);
-    }
-  }, text2 = function(s, x, y, c, size = 7, bold = false) {
-    ctx.fillStyle = c;
-    ctx.font = "".concat(bold ? "bold " : "").concat(size, "px monospace");
-    ctx.textAlign = "center";
-    ctx.fillText(s, Math.round(x), Math.round(y));
-  }, glow2 = function(x, y, r, c, a = 0.3) {
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = a;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, c);
-    g.addColorStop(0.35, c + "88");
-    g.addColorStop(1, c + "00");
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.restore();
-  }, pine2 = function(x, y, h, col) {
-    rect2(x - 1, y - h * 0.7, 3, h * 0.7, "#384952");
-    for (let k = 0; k < 5; k++) {
-      const top = y - h + k * h * 0.14, w = 4 + k * h * 0.08;
-      poly2([[x, top], [x - w, top + h * 0.34], [x + w, top + h * 0.34]], col);
-      rect2(x - w * 0.4, top + h * 0.2, w * 0.9, 1, BIOME === 2 ? "#9cbdbb" : "#568c79");
-    }
-    if (BIOME === 2) for (let k = 0; k < 3; k++) rect2(x - 3 - k * 2, y - h + 7 + k * h * 0.2, 6 + k * 4, 2, "#c4dcd2");
-  }, tree2 = function(x, y, sz) {
-    if (BIOME === 1) {
-      const o = "#28434e", z = sz + 10;
-      rect2(x - 4, y - z, 8, z, o);
-      rect2(x - 2, y - z, 4, z, P.leaf[1]);
-      rect2(x - 11, y - z + 7, 9, 6, o);
-      rect2(x - 13, y - z, 5, 13, o);
-      rect2(x - 12, y - z + 1, 3, 9, P.leaf[2]);
-      rect2(x + 2, y - z + 14, 11, 6, o);
-      rect2(x + 9, y - z + 3, 5, 16, o);
-      rect2(x + 10, y - z + 4, 3, 12, P.leaf[1]);
-      rect2(x - 1, y - z + 2, 1, z - 3, P.leaf[3]);
-      return;
-    }
-    if (BIOME === 2) {
-      pine2(x, y, sz + 16, P.leaf[0]);
-      return;
-    }
-    rect2(x - 3, y - 24, 6, 24, "#203b3d");
-    rect2(x - 1, y - 24, 3, 24, "#686348");
-    for (let k = 0; k < 7; k++) {
-      const dx = Math.sin(k * 2.7) * sz * 0.35, dy = -sz + Math.cos(k * 2.2) * sz * 0.16;
-      oval2(x + dx, y + dy, sz * 0.28, sz * 0.23, P.leaf[0]);
-      oval2(x + dx - 1, y + dy - 3, sz * 0.25, sz * 0.19, P.leaf[1]);
-      oval2(x + dx - 3, y + dy - 5, sz * 0.19, sz * 0.13, P.leaf[2]);
-    }
-    for (let k = 0; k < 40; k++) {
-      const dx = (hash(k + x) - 0.5) * sz * 0.9, dy = -sz + (hash(k + x + 8) - 0.5) * sz * 0.5;
-      rect2(x + dx, y + dy, 2, 1, k % 4 ? P.leaf[1] : P.leaf[3]);
-    }
-  }, barn2 = function(x, y) {
-    const snow = BIOME === 2, desert = BIOME === 1;
-    glow2(x + 34, y - 17, 48, "#ffb675", 0.22);
-    rect2(x + 6, y - 36, 65, 38, "#243b45");
-    rect2(x + 57, y - 40, 17, 40, desert ? "#90675b" : "#723f4a");
-    rect2(x + 1, y - 38, 58, 38, desert ? "#bd8870" : "#b15d60");
-    for (let i = 0; i < 11; i++) {
-      rect2(x + 3 + i * 5, y - 37, 1, 36, "#6c414b");
-      rect2(x + 4 + i * 5, y - 35, 1, 32, "#cb7770");
-    }
-    poly2([[x - 7, y - 36], [x + 28, y - 64], [x + 74, y - 43], [x + 78, y - 35]], "#172d3e");
-    poly2([[x - 4, y - 37], [x + 28, y - 59], [x + 65, y - 38]], snow ? "#cde3de" : "#43505e");
-    poly2([[x + 29, y - 59], [x + 74, y - 42], [x + 75, y - 37], [x + 64, y - 38]], snow ? "#99bcc0" : "#283c51");
-    for (let r = 0; r < 5; r++) {
-      const w = 8 + r * 9;
-      rect2(x + 28 - w / 2, y - 56 + r * 4, w, 1, "#68717a");
-    }
-    rect2(x - 4, y - 37, 68, 2, "#bd9680");
-    rect2(x - 1, y, 76, 3, "#3c4145");
-    rect2(x + 20, y - 26, 22, 27, "#332f3e");
-    rect2(x + 22, y - 24, 18, 23, "#66404a");
-    rect2(x + 30, y - 24, 2, 24, "#c3977c");
-    rect2(x + 21, y - 26, 22, 2, "#f0c4a0");
-    for (let k = 0; k < 17; k++) {
-      rect2(x + 22 + k, y - 22 + k, 1, 2, "#a7836c");
-      rect2(x + 39 - k, y - 22 + k, 1, 2, "#a7836c");
-    }
-    for (const dx of [7, 46]) {
-      rect2(x + dx - 1, y - 28, 10, 14, "#2d3544");
-      rect2(x + dx, y - 27, 8, 11, "#ffd89a");
-      rect2(x + dx + 1, y - 26, 5, 4, "#fff0bc");
-      rect2(x + dx + 3, y - 27, 1, 11, "#ae785d");
-      rect2(x + dx, y - 22, 8, 1, "#ae785d");
-    }
-    rect2(x + 25, y - 48, 9, 8, "#222f43");
-    rect2(x + 27, y - 47, 5, 5, "#ffc88c");
-    rect2(x + 59, y - 62, 7, 17, "#293d4b");
-    rect2(x + 58, y - 64, 9, 3, "#697b81");
-    if (snow) {
-      rect2(x + 3, y - 36, 52, 3, "#d8e9db");
-      rect2(x + 57, y - 62, 11, 2, "#d8e9db");
-    }
-  }, paintScene2 = function(map, h) {
-    const sv = { H, G, P, BIOME, POND, ctx };
-    H = h;
-    G = h - 64;
-    P = PALS[map.pal];
-    BIOME = map.biome;
-    POND = !!map.pond;
-    const cv = document.createElement("canvas");
-    cv.width = W;
-    cv.height = H;
-    ctx = cv.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    const g = ctx.createLinearGradient(0, 0, 0, G);
-    g.addColorStop(0, P.sky[0]);
-    g.addColorStop(0.55, P.sky[1]);
-    g.addColorStop(1, P.sky[2]);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 70; i++) {
-      ctx.globalAlpha = 0.08;
-      oval2(hash(i + 500) * W, 40 + hash(i + 600) * Math.max(60, G - 220), 30 + hash(i) * 30, 3, "#b6bacb");
-    }
-    ctx.globalAlpha = 1;
-    if (BIOME === 2) {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      for (let j = 0; j < 5; j++) {
-        ctx.globalAlpha = 0.04;
-        for (let x = 0; x < W; x += 3) {
-          const yy = G * 0.28 + Math.sin(x * 0.02 + j * 0.4) * 20 + j * 4;
-          rect2(x, yy, 3, 22 + Math.sin(x * 0.03) * 12, j % 2 ? "#9b73d5" : "#72efbb");
-        }
-      }
-      ctx.restore();
-    }
-    const mx = 292, my = Math.min(150, G * 0.38);
-    glow2(mx, my, 60, "#abc9c2", 0.25);
-    oval2(mx, my, 22, 22, "#8eaaa9");
-    oval2(mx - 2, my - 2, 20, 20, "#d9dfc4");
-    oval2(mx - 5, my - 5, 16, 15, "#e5e5cb");
-    for (let i = 0; i < 18; i++) {
-      const a = hash(i) * 6.28, r = hash(i + 22) * 16;
-      oval2(mx + Math.cos(a) * r, my + Math.sin(a) * r, 1 + hash(i + 1) * 2, 1 + hash(i + 3) * 2, i % 3 ? "#b9c7b5" : "#cbd1b9");
-    }
-    for (let l = 0; l < 3; l++) {
-      const pts = [[0, H]], base = G - 140 + l * 42;
-      if (BIOME === 1) {
-        for (let x = 0; x <= W + 8; x += 8) {
-          const ter = Math.floor(hash(Math.floor(x / 40) + l * 11) * 4) * 11;
-          pts.push([x, base - ter]);
-          pts.push([x + 8, base - ter]);
-        }
-      } else for (let x = 0; x <= W + 4; x += 4) {
-        const s = l * 3.1 + map.pal;
-        pts.push([x, Math.round((base - Math.sin(x * 0.016 + s) * 18 - Math.sin(x * 0.035 + s) * 9 - Math.cos(x * 7e-3 + s) * 12) / 2) * 2]);
-      }
-      pts.push([W, H]);
-      poly2(pts, P.ridges[l]);
-      if (BIOME === 2 && l < 2) for (let i = 0; i < 7; i++) {
-        const x = i * 58 + l * 21, y = base - Math.sin(x * 0.016 + l * 3.1 + map.pal) * 18 - 10;
-        poly2([[x - 14, y + 8], [x, y - 4], [x + 16, y + 12], [x + 4, y + 8], [x - 3, y + 12]], "#c5ded8");
-      }
-      if (BIOME === 1) for (let i = 0; i < 30; i++) {
-        const x = hash(i + l * 17) * W, y = base + 10 + hash(i + 7) * 20;
-        rect2(x, y, 6 + hash(i + 3) * 14, 1, l === 0 ? "#80546b" : "#b47b70");
-      }
-    }
-    const pc = BIOME === 1 ? "#8b6765" : BIOME === 2 ? "#467585" : "#305e68";
-    for (let i = 0; i < 18; i++) {
-      const x = i * 21 + hash(i + 9) * 14;
-      pine2(x, G - 34 + hash(i) * 10, 18 + hash(i + 2) * 22, pc);
-    }
-    for (let i = 0; i < 5; i++) {
-      const x = 40 + hash(i + 820) * 280, y = G - 30 + hash(i + 830) * 5;
-      rect2(x, y - 8, 12, 8, "#2d4b59");
-      poly2([[x - 2, y - 8], [x + 5, y - 15], [x + 14, y - 8]], "#49606b");
-      rect2(x + 3, y - 5, 2, 3, "#e3ca91");
-    }
-    rect2(0, G - 18, W, 18, P.turf[0]);
-    for (let i = 0; i < 220; i++) {
-      const x = hash(i + 201) * W, y = G - 17 + hash(i + 17) * 16;
-      rect2(x, y, 1 + hash(i) * 3, 1, P.turf[i % 3]);
-    }
-    barn2(262, G - 3);
-    tree2(POND ? 250 : 20, G - 2, 30);
-    if (!POND) tree2(238, G - 2, 26);
-    if (!POND) {
-      for (let i = 0; i < 6; i++) {
-        const x = 40 + i * 22;
-        rect2(x - 1, G - 14, 3, 15, "#34484b");
-        rect2(x, G - 15, 2, 14, "#b8aa80");
-        if (i < 5) {
-          rect2(x + 1, G - 11, 22, 2, "#a29d75");
-          rect2(x + 1, G - 5, 22, 2, "#7c8d6b");
-        }
-      }
-      for (let k = 0; k < 3; k++) {
-        const x = 180 + k * 7;
-        rect2(x, G - 11, 7, 10, "#9c885d");
-        rect2(x, G - 11, 7, 2, "#dfc58c");
-      }
-    }
-    rect2(0, G, W, H - G, P.dirt[0]);
-    rect2(0, G, W, 7, P.turf[0]);
-    rect2(0, G, W, 2, P.turf[2]);
-    rect2(0, G + 7, W, 6, P.dirt[2]);
-    rect2(0, G + 13, W, 9, P.dirt[1]);
-    for (let i = 0; i < 120; i++) {
-      const x = hash(i + 7) * W, y = G + 24 + hash(i + 19) * 55;
-      rect2(x, y, 1 + Math.floor(hash(i + 33) * 4), 1, P.dirt[i % 3]);
-    }
-    for (let i = 0; i < 75; i++) {
-      const x = i * 5;
-      rect2(x, G + 2, 3, 3 + hash(i + 3) * 5, P.turf[i % 2]);
-    }
-    if (POND) {
-      const l = POND_L, r = POND_R;
-      rect2(l - 4, G - 14, r - l + 8, 18, "#263e50");
-      rect2(l, G - 13, r - l, 16, P.water[0]);
-      rect2(l + 1, G - 13, r - l - 2, 2, P.water[2]);
-      for (let i = 0; i < 20; i++) rect2(l + 4 + i * 10.5, G - 9 + i % 3 * 3, 5, 1, P.water[1]);
-      for (const x of [80, 170]) {
-        rect2(x, G - 16, 7, 22, "#455968");
-        rect2(x + 1, G - 17, 5, 21, "#b8a280");
-        rect2(x - 7, G - 3, 21, 2, "#d1b793");
-      }
-      for (let i = 0; i < 9; i++) {
-        const x = l + 6 + i * 26;
-        rect2(x, G - 20, 1, 9, "#6baf91");
-        rect2(x - 2, G - 23, 3, 5, "#cab382");
-      }
-    }
-    for (let i = 0; i < 50; i++) {
-      const x = hash(i + 62) * W, y = G + 35 + hash(i + 45) * 40;
-      rect2(x, y - 4, 1, 5, P.turf[0]);
-      if (i % 5 === 0) {
-        rect2(x - 1, y - 5, 3, 2, BIOME === 2 ? "#c5e5de" : i % 2 ? "#f3c37d" : "#ae9cda");
-      }
-    }
-    const out = cv;
-    H = sv.H;
-    G = sv.G;
-    P = sv.P;
-    BIOME = sv.BIOME;
-    POND = sv.POND;
-    ctx = sv.ctx;
-    return out;
-  }, buildBackdrop2 = function() {
-    const m = curMap();
-    backdrop = paintScene2(m, H);
-    P = PALS[m.pal];
-    BIOME = m.biome;
-    POND = !!m.pond;
-  }, beamArt2 = function(x, y, bottom, width, k = 1) {
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (let j = 0; j < 4; j++) {
-      ctx.globalAlpha = (0.025 + j * 0.022) * k;
-      const inset = j * width * 0.17;
-      poly2([[x - 12 + j * 2, y + 7], [x + 12 - j * 2, y + 7], [x + width - inset, bottom], [x - width + inset, bottom]], "#8dffce");
-    }
-    for (let i = 0; i < 16; i++) {
-      const p = ((i / 16 - t * 0.36) % 1 + 1) % 1, yy = y + 10 + p * (bottom - y - 10), half = 5 + p * width * 0.75;
-      ctx.globalAlpha = (0.12 + p * 0.1) * k;
-      rect2(x - half, yy, half * 2, 1, "#c5ffe2");
-    }
-    ctx.globalAlpha = 0.6 * k;
-    oval2(x, bottom, width, 3, "#a6f6ba");
-    ctx.restore();
-    glow2(x, bottom, 40, "#97ffd6", 0.25 * k);
-  }, saucer2 = function(x, y, s = 1, tilt = 0, on = false) {
-    ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
-    ctx.rotate(tilt);
-    ctx.scale(s, s);
-    oval2(0, 4, 27, 8, "#172d40");
-    oval2(0, 1, 25, 7, "#657d85");
-    oval2(0, -1, 22, 5, "#c1cbb2");
-    rect2(-17, -7, 34, 5, "#243f51");
-    rect2(-14, -12, 28, 7, "#243f51");
-    rect2(-10, -17, 20, 6, "#243f51");
-    rect2(-6, -19, 12, 3, "#243f51");
-    rect2(-13, -11, 26, 7, "#469b9b");
-    rect2(-9, -16, 18, 10, "#74ccbb");
-    rect2(-5, -18, 10, 5, "#a6e9cd");
-    rect2(4, -15, 5, 10, "#376d81");
-    rect2(-8, -14, 2, 6, "#dbffdb");
-    rect2(-3, -11, 7, 7, "#9fd78c");
-    rect2(-4, -9, 9, 4, "#9fd78c");
-    rect2(-3, -10, 2, 3, "#173848");
-    rect2(2, -10, 2, 3, "#173848");
-    rect2(-1, -5, 2, 1, "#4c7f6a");
-    oval2(0, -1, 23, 4, "#b9c9b4");
-    oval2(0, 3, 27, 4, "#7a9691");
-    rect2(-22, 2, 44, 2, "#b5d1bc");
-    rect2(-18, 6, 36, 3, "#354e67");
-    rect2(-12, 9, 24, 2, "#20364f");
-    rect2(-7, 10, 14, 2, "#75b7b0");
-    rect2(-18, -2, 8, 1, "#eef0c8");
-    for (let i = 0; i < 7; i++) {
-      const lit = (i + Math.floor(t * 5)) % 5 === 0;
-      rect2(-21 + i * 7, 3, 3, 2, lit ? "#ffe9a5" : "#a0ffcd");
-    }
-    rect2(-6, 8, 12, 2, on ? "#b6ffe3" : "#5b9f9b");
-    ctx.restore();
-    glow2(x, y + 3, 30 * s, "#85ffdb", 0.17);
-  }, drawCattle2 = function(c, x, y, walking, cycle) {
-    const ink = "#1f3440", cream = c.kind === "buffalo" ? "#778b91" : c.kind === "cattle" ? "#c89e72" : "#f4e5c4", shade = c.kind === "buffalo" ? "#4e6675" : c.kind === "cattle" ? "#997455" : "#b8b9a3", spot = c.kind === "buffalo" ? "#4b606c" : c.kind === "cattle" ? "#875c4b" : "#40535a";
-    rect2(-6, 1, 3, 7 + (walking ? cycle : 0), ink);
-    rect2(4, 1, 3, 7 - (walking ? cycle : 0), ink);
-    if (c.kind === "dairy") {
-      rect2(-4, 2, 9, 4, "#d69c98");
-    }
-    const tail = Math.round(Math.sin(t * 3 + c.phase) * 2);
-    rect2(-13, -5, 3, 8, ink);
-    rect2(-12, -5, 1, 7, shade);
-    rect2(-14 + tail, 1, 3, 3, spot);
-    rect2(-10, -8, 18, 12, ink);
-    rect2(-12, -5, 22, 7, ink);
-    rect2(-9, -9, 14, 2, ink);
-    rect2(-9, -7, 17, 10, cream);
-    rect2(-10, -5, 20, 6, cream);
-    rect2(-9, 0, 17, 3, shade);
-    rect2(-7, -7, 12, 1, "#fff4d8");
-    rect2(-9, -6, 5, 5, spot);
-    rect2(1, -7, 5, 4, spot);
-    rect2(4, -5, 4, 3, spot);
-    const a = walking ? Math.round(cycle * 1.3) : 0;
-    rect2(-7, 2, 4, 6 + a, ink);
-    rect2(-6, 2, 2, 4 + a, cream);
-    rect2(-7, 7 + a, 4, 2, spot);
-    rect2(5, 2, 4, 6 - a, ink);
-    rect2(6, 2, 2, 4 - a, cream);
-    rect2(5, 7 - a, 4, 2, spot);
-    rect2(7, -10, 8, 11, ink);
-    rect2(6, -8, 11, 7, ink);
-    rect2(8, -9, 6, 8, cream);
-    rect2(7, -7, 9, 5, cream);
-    rect2(7, -9, 3, 4, spot);
-    rect2(13, -4, 5, 5, ink);
-    rect2(13, -3, 4, 3, "#e4a7a0");
-    rect2(12, -7, 2, 2, "#243846");
-    rect2(12, -7, 1, 1, "#fff");
-    rect2(6, -11, 4, 3, ink);
-    rect2(14, -11, 3, 3, ink);
-    rect2(9, -13, 2, 4, "#decc9f");
-    rect2(14, -13, 2, 3, "#decc9f");
-    if (c.kind === "buffalo") {
-      rect2(4, -13, 6, 2, "#c6c6ae");
-      rect2(3, -16, 2, 4, "#c6c6ae");
-      rect2(14, -13, 7, 2, "#c6c6ae");
-      rect2(19, -17, 2, 5, "#c6c6ae");
-    }
-  }, drawAnimal2 = function(c) {
-    const x = Math.round(c.x), y = Math.round(c.y), walk = Math.round(Math.sin(t * 7 + c.phase)), walking = !c.air && c.moving, cycle = Math.sin(t * 7 + c.phase);
-    if (!c.air && c.kind !== "fish") {
-      ctx.globalAlpha = 0.22;
-      oval2(x, G - 6, 11, 2, "#102e35");
-      ctx.globalAlpha = 1;
-    } else if (c.air) glow2(x, y, 16, "#a4ffd7", 0.2);
-    ctx.save();
-    ctx.translate(x, y + (c.air ? Math.sin(t * 10) : 0));
-    ctx.scale(c.dir, 1);
-    if (c.air) ctx.rotate(Math.sin(t * 6) * 0.09);
-    const ink = "#233746", w = walking ? walk : 0;
-    if (["cattle", "dairy", "buffalo"].includes(c.kind)) drawCattle2(c, x, y, walking, cycle);
-    else if (c.kind === "chicken" || c.kind === "duck") {
-      const duck = c.kind === "duck", body = duck ? "#e4e2bb" : "#fff0cc";
-      rect2(-4, 4, 2, 4 + w, "#b67b4f");
-      rect2(3, 4, 2, 4 - w, "#b67b4f");
-      oval2(-1, 0, 9, 6, ink);
-      oval2(-2, -1, 8, 5, body);
-      rect2(-11, -5, 4, 5, ink);
-      rect2(-10, -4, 4, 3, duck ? "#cfb992" : "#f3dfb4");
-      oval2(8, -5, 5, 5, ink);
-      oval2(8, -5, 4, 4, duck ? "#4f8a73" : body);
-      rect2(8, -7, 1, 2, "#172f40");
-      rect2(11, -5, 5, 2, "#e7a755");
-      if (!duck) {
-        rect2(6, -12, 3, 4, "#c96c67");
-        rect2(8, -13, 3, 5, "#e68b76");
-      }
-    } else if (c.kind === "pig" || c.kind === "boar") {
-      const boar = c.kind === "boar", skin = boar ? "#9b7861" : "#efb3ad", shade = boar ? "#6e5853" : "#c58d95";
-      rect2(-7, 3, 3, 6 + w, ink);
-      rect2(4, 3, 3, 6 - w, ink);
-      oval2(0, -1, 13, 8, ink);
-      oval2(0, -2, 12, 7, skin);
-      oval2(-2, 1, 10, 3, shade);
-      oval2(10, -2, 7, 6, ink);
-      oval2(10, -3, 6, 5, skin);
-      rect2(8, -6, 2, 2, ink);
-      rect2(13, -2, 6, 4, ink);
-      rect2(13, -2, 5, 3, boar ? "#b89c78" : "#df929e");
-      poly2([[7, -6], [5, -12], [11, -8]], ink);
-      if (boar) {
-        for (let k = 0; k < 6; k++) rect2(-8 + k * 3, -10, 2, 3, ink);
-        rect2(13, 0, 2, 4, "#e8d9ac");
-      }
-    } else if (c.kind === "fish") {
-      poly2([[-7, -1], [-16, -7], [-15, 6]], ink);
-      poly2([[-8, 0], [-14, -5], [-13, 4]], "#d88c64");
-      oval2(0, 0, 11, 6, ink);
-      oval2(0, -1, 10, 5, "#edb46f");
-      rect2(-5, -4, 9, 1, "#ffdc9a");
-      rect2(-3, 2, 9, 2, "#c38360");
-      poly2([[-2, -4], [2, -10], [7, -4]], "#af7b6a");
-      poly2([[-2, 2], [3, 7], [6, 2]], "#d49165");
-      rect2(6, -3, 2, 2, "#213e50");
-      rect2(6, -3, 1, 1, "#fff9dc");
-    } else if (c.kind === "sheep") {
-      rect2(-7, 3, 3, 6 + w, ink);
-      rect2(5, 3, 3, 6 - w, ink);
-      oval2(0, -1, 14, 9, ink);
-      for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4;
-        oval2(Math.cos(a) * 8, -2 + Math.sin(a) * 4, 5, 4, k % 2 ? "#e2d5b8" : "#f5e8c9");
-      }
-      oval2(1, -2, 8, 5, "#f6ebcf");
-      oval2(12, -3, 5, 6, ink);
-      oval2(12, -3, 4, 5, "#65716e");
-      rect2(13, -5, 2, 2, "#fff2d1");
-    } else {
-      const deer = c.kind === "reindeer", skin = deer ? "#bc9574" : "#d0ba91";
-      rect2(-6, 2, 3, 7 + w, ink);
-      rect2(5, 2, 3, 7 - w, ink);
-      oval2(0, -2, 11, 6, ink);
-      oval2(0, -3, 10, 5, skin);
-      rect2(7, -10, 5, 11, ink);
-      rect2(8, -10, 3, 9, skin);
-      oval2(12, -10, 5, 4, ink);
-      oval2(12, -10, 4, 3, skin);
-      rect2(14, -11, 1, 1, ink);
-      rect2(9, -18, 2, 6, "#b1b69b");
-      rect2(14, -19, 2, 7, "#b1b69b");
-      if (deer) {
-        rect2(6, -20, 2, 4, "#b1b69b");
-        rect2(14, -21, 6, 2, "#b1b69b");
-        rect2(18, -24, 2, 5, "#b1b69b");
-      }
-    }
-    ctx.restore();
-    if (c.kind === "fish" && !c.air) {
-      ctx.globalAlpha = 0.4;
-      rect2(x - 12, G - 10, 6, 1, "#c6eff0");
-      rect2(x + 8, G - 8, 7, 1, "#b2e5db");
-      ctx.globalAlpha = 1;
-    }
-  }, drawGuard2 = function(g) {
-    const x = Math.round(g.x);
-    if (g.type === "farmer") {
-      const aim = x + Math.sin(t * 0.7 + g.phase) * 50;
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      for (let i = 0; i < 3; i++) {
-        ctx.globalAlpha = 0.03 * (3 - i);
-        poly2([[x - 3, G - 13], [aim - 26 + i * 7, G - 170], [aim + 26 - i * 7, G - 170], [x + 2, G - 13]], "#ffe9ac");
-      }
-      ctx.restore();
-      const y = G - 1, leg = Math.round(Math.sin(t * 3 + g.phase));
-      oval2(x, y + 2, 8, 2, "#253e43");
-      rect2(x - 4, y - 10, 8, 10, "#263d4b");
-      rect2(x - 3, y - 10, 6, 7, "#9d775e");
-      rect2(x - 3, y - 4, 2, 6 + leg, "#34424d");
-      rect2(x + 2, y - 4, 2, 6 - leg, "#34424d");
-      rect2(x - 4, y - 16, 8, 7, "#243643");
-      rect2(x - 3, y - 15, 6, 5, "#dcb591");
-      rect2(x - 6, y - 18, 12, 3, "#384952");
-      rect2(x - 3, y - 21, 7, 4, "#8d9a83");
-      rect2(x + 3, y - 12, 10, 2, "#3b4656");
-      if (g.charge > 0) text2("!", x, y - 27, "#ffd8a0", 9, true);
-    } else if (g.type === "turret") {
-      const y = G - 35;
-      rect2(x - 9, G - 6, 18, 6, "#263c4e");
-      poly2([[x - 7, G - 6], [x - 5, G - 31], [x + 5, G - 31], [x + 7, G - 6]], "#63848b");
-      for (let i = 0; i < 4; i++) rect2(x - 5, G - 9 - i * 6, 10, 1, "#a8c0b6");
-      oval2(x, y, 12, 7, "#2d455d");
-      oval2(x, y - 1, 10, 5, "#77979b");
-      const a = Math.atan2(ufo.y - y, ufo.x - x);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(a);
-      rect2(0, -3, 20, 6, "#314c5d");
-      rect2(2, -2, 17, 2, "#9fb8ab");
-      rect2(18, -3, 3, 6, g.charge > 0 ? "#ffc291" : "#9acbbd");
-      ctx.restore();
-      if (g.charge > 0) glow2(x, y, 22, "#ffbc92", 0.3);
-    } else if (g.type === "drone") {
-      const y = Math.round(g.y);
-      glow2(x, y, 22, "#f0a2bd", 0.15);
-      rect2(x - 13, y - 3, 26, 7, "#263e58");
-      rect2(x - 10, y - 5, 20, 9, "#7488a3");
-      rect2(x - 6, y - 3, 12, 4, "#a9b9c2");
-      rect2(x - 3, y - 1, 6, 3, g.charge > 0 ? "#ffbd92" : "#eaa0b5");
-      for (const dx of [-19, 19]) {
-        rect2(x + dx - 8, y - 7, 16, 1, "#668699");
-        rect2(x + dx - 1, y - 6, 3, 7, "#405974");
-      }
-    } else if (g.type === "jeep" && POND) {
-      const y = G - 8;
-      poly2([[x - 24, G - 3], [x + 25, G - 3], [x + 17, G + 4], [x - 17, G + 4]], "#314a60");
-      rect2(x - 19, G - 5, 38, 3, "#a3c6b9");
-      rect2(x - 10, y - 8, 18, 9, "#a9c3bf");
-      rect2(x - 7, y - 7, 11, 5, "#4a8399");
-      rect2(x + 5, y - 13, 2, 8, "#d9dcc4");
-      rect2(x + 5, y - 13, 10, 3, "#c3a1bd");
-      rect2(x + 9, y - 3, 8, 2, g.charge > 0 ? "#ffc291" : "#9acbbd");
-    } else if (g.type === "jeep") {
-      const y = G - 13;
-      oval2(x - 10, G - 3, 6, 6, "#203444");
-      oval2(x + 12, G - 3, 6, 6, "#203444");
-      oval2(x - 10, G - 3, 3, 3, "#829496");
-      oval2(x + 12, G - 3, 3, 3, "#829496");
-      rect2(x - 23, y - 2, 46, 11, "#2a4651");
-      rect2(x - 21, y - 3, 42, 9, "#768f74");
-      rect2(x - 10, y - 12, 22, 10, "#a5b390");
-      rect2(x - 7, y - 10, 8, 6, "#54878e");
-      rect2(x + 3, y - 10, 6, 6, "#54878e");
-      rect2(x - 3, y - 16, 11, 4, "#344d58");
-      rect2(x + 4, y - 15, 11, 2, "#a9bba8");
-      rect2(x - 3, y - 19, 4, 3, g.charge > 0 ? "#ffc291" : "#9acbbd");
-    }
-  }, gunPos2 = function(g) {
-    return g.type === "turret" ? { x: g.x, y: G - 35 } : g.type === "drone" ? { x: g.x, y: g.y } : g.type === "jeep" ? { x: g.x, y: G - 30 } : { x: g.x + 6, y: G - 14 };
-  }, spawnAnimal2 = function(initial = false) {
-    const m = curMap(), k = KIND[m.species[Math.floor(Math.random() * m.species.length)]], water = k.id === "fish";
-    if (water) {
-      const x = rnd(POND_L + 14, POND_R - 14);
-      animals.push({ id: nextId++, kind: k.id, k, x, y: G - 5, home: x, dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * 8, air: false, moving: true, wait: 0, taken: false });
-      burst2(x, G - 6, "#b2e5db", 8);
-      return;
-    }
-    const fromLeft = Math.random() < 0.5, home = rnd(30, 330);
-    animals.push({ id: nextId++, kind: k.id, k, x: initial ? home : fromLeft ? -16 : W + 16, y: G - 8, home, dir: fromLeft ? 1 : -1, phase: Math.random() * 8, air: false, moving: true, wait: 0, taken: false });
-  }, setupGuards2 = function() {
-    const list = curMap().enemies, xs = [60, 320, 150, 220];
-    guards = list.map((type, i) => ({ type, x: xs[i % 4], origin: xs[i % 4], y: 200, phase: i * 1.7, shot: rnd(1.5, 3.5), charge: 0 }));
-  }, moveTo2 = function(tx, ty, dt) {
-    const sp = flySpeed(), dx = tx - ufo.x, dy = ty - ufo.y, d = Math.hypot(dx, dy);
-    const vx = d > 1 ? dx / d * Math.min(sp, d * 3) : 0, vy = d > 1 ? dy / d * Math.min(sp, d * 3) : 0;
-    ufo.vx += (vx - ufo.vx) * Math.min(1, dt * 6);
-    ufo.vy += (vy - ufo.vy) * Math.min(1, dt * 6);
-    ufo.x += ufo.vx * dt;
-    ufo.y += ufo.vy * dt;
-    return d;
-  }, pickTarget2 = function() {
-    let best = null, bd = 1e9;
-    for (const c of animals) {
-      if (c.taken || c.x < 10 || c.x > W - 10) continue;
-      const v = c.k.val, d = Math.abs(c.x - ufo.x) + Math.abs(BEAM_Y - ufo.y) * 0.5 - v * 4;
-      if (d < bd) {
-        bd = d;
-        best = c;
-      }
-    }
-    return best;
-  }, float2 = function(x, y, s, c = "#f0c975", size = 9) {
-    floats.push({ x, y, s, c, size, life: 1.3 });
-  }, burst2 = function(x, y, c, n = 14) {
-    for (let i = 0; i < n; i++) parts.push({ x, y, vx: rnd(-40, 40), vy: rnd(-50, 10), life: rnd(0.4, 1), c });
-  }, earn2 = function(v, track = true) {
-    S.coins += v;
-    S.earned += v;
-    if (track) rateWin.push([performance.now(), v]);
-  }, update2 = function(dt) {
-    t += dt;
-    turbo = Math.max(0, turbo - dt);
-    shieldT = Math.max(0, shieldT - dt);
-    spawnT -= dt;
-    const want = 6;
-    if (spawnT <= 0 && animals.length < want) {
-      spawnAnimal2();
-      spawnT = rnd(0.6, 1.6);
-    }
-    for (const c of animals) {
-      if (c.air) continue;
-      if (c.kind === "fish") {
-        c.y = G - 5 + Math.sin(t * 1.8 + c.phase) * 2;
-        c.x += Math.sin(t * 0.6 + c.phase) * dt * 8;
-        c.dir = Math.cos(t * 0.6 + c.phase) > 0 ? 1 : -1;
-        c.x = Math.max(POND_L + 10, Math.min(POND_R - 10, c.x));
-        continue;
-      }
-      c.wait -= dt;
-      const dx = c.home - c.x;
-      if (Math.abs(dx) > 2 && c.wait <= 0) {
-        c.moving = true;
-        c.dir = dx > 0 ? 1 : -1;
-        c.x += c.dir * Math.min(Math.abs(dx), (c.kind === "chicken" || c.kind === "goat" ? 22 : 14) * dt);
-      } else {
-        c.moving = false;
-        if (c.wait <= 0) {
-          c.wait = rnd(1.5, 4);
-          c.home = Math.max(25, Math.min(335, c.x + rnd(-60, 60)));
-        }
-      }
-    }
-    ufo.beam = false;
-    if (ufo.mode === "seek" && storeFull()) {
-      if (ufo.cargo.length) ufo.mode = "return";
-      else {
-        if (ufo.target) ufo.target.taken = false;
-        ufo.target = null;
-        ufo.mode = "rest";
-        if (!fullWarned) {
-          fullWarned = true;
-          toast2("Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.");
-        }
-      }
-    }
-    if (ufo.mode === "rest") {
-      moveTo2(SHIP.x + 62, SHIP.y + 44 + Math.sin(t * 1.5) * 3, dt);
-      if (Math.random() < dt * 0.8) float2(ufo.x + 12, ufo.y - 20, "z", "#c5eac8", 7 + Math.random() * 3);
-      if (!storeFull()) ufo.mode = "seek";
-    } else if (ufo.mode === "seek") {
-      if (!ufo.target || !animals.includes(ufo.target)) ufo.target = pickTarget2();
-      const c = ufo.target;
-      if (c) {
-        c.taken = true;
-        const d = moveTo2(c.x, BEAM_Y, dt);
-        if (Math.abs(ufo.x - c.x) < 7 && Math.abs(ufo.y - BEAM_Y) < 10 && d < 12) {
-          ufo.mode = "beam";
-          haptic("light");
-        }
-      } else moveTo2(180 + Math.sin(t * 0.5) * 60, BEAM_Y - 40, dt);
-    } else if (ufo.mode === "beam") {
-      const c = ufo.target;
-      if (!c || !animals.includes(c)) {
-        ufo.mode = "seek";
-        ufo.target = null;
-      } else {
-        ufo.beam = true;
-        c.air = true;
-        c.moving = false;
-        moveTo2(c.x, BEAM_Y, dt);
-        c.y -= dt * beamPower() / c.k.mass * (turbo > 0 ? 1.4 : 1);
-        c.x += (ufo.x - c.x) * dt * 2.5;
-        if (Math.random() < 0.4) burst2(c.x, c.y + 5, "#badf9a", 1);
-        if (c.y < ufo.y + 12) {
-          animals.splice(animals.indexOf(c), 1);
-          ufo.cargo.push(c.k);
-          cargoVal += valueOf(c.k);
-          S.dst.steal++;
-          burst2(ufo.x, ufo.y, "#bfee9c", 10);
-          {
-            const pot = Math.max(0.01, Math.round(CONFIG.STEAL_GEM_RATE * Math.sqrt(c.k.val * valMul(S.lv.value)) * curMap().mult * 100) / 100);
-            rateWinG.push([performance.now(), pot]);
-            cargoGem += pot;
-            float2(ufo.x, ufo.y - 26, "+1 " + c.k.name, "#c4ee9c", 8);
-          }
-          ufo.target = null;
-          ufo.mode = ufo.cargo.length >= capacity() ? "return" : "seek";
-          refreshHUD2();
-        }
-      }
-    } else if (ufo.mode === "return") {
-      const d = moveTo2(SHIP.x, SHIP.y + 52, dt);
-      if (d < 10) {
-        const n = ufo.cargo.length, v = cargoVal;
-        earn2(v);
-        S.stolen += n;
-        ufo.cargo = [];
-        cargoVal = 0;
-        const g = storeFull() ? 0 : Math.min(gemRoom(), Math.round(cargoGem * 100) / 100);
-        cargoGem = 0;
-        if (g >= 0.01) {
-          S.store = Math.round((S.store + g) * 100) / 100;
-          S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
-          float2(SHIP.x, SHIP.y + 58, "+" + fmtG(g) + " Ngọc vào tàu mẹ", "#9fe3f5", 10);
-          burst2(SHIP.x, SHIP.y + 20, "#9fe3f5", 14);
-        } else if (gemRoom() < 0.01 && !capWarned) {
-          capWarned = true;
-          toast2("Hết hạn mức Ngọc hôm nay. Xem quảng cáo bất kỳ để mở thêm!");
-        }
-        burst2(SHIP.x, SHIP.y + 30, "#f0c975", 26);
-        float2(SHIP.x, SHIP.y + 42, "+" + fmt2(v) + " coin", "#f0c975", 12);
-        notify("success");
-        S.deliveries++;
-        if (S.deliveries % CONFIG.CRATE_EVERY === 0 && !S.crate) {
-          S.crate = true;
-          toast2("Tàu mẹ thả thùng hàng! Bấm để mở.");
-        }
-        ufo.mode = storeFull() ? "rest" : "seek";
-        if (ufo.mode === "rest" && !fullWarned) {
-          fullWarned = true;
-          toast2("Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.");
-        }
-        refreshUI2();
-      }
-    }
-    ufo.x = Math.max(22, Math.min(W - 22, ufo.x));
-    ufo.y = Math.max(90, Math.min(G - 60, ufo.y));
-    for (const g of guards) {
-      if (g.type === "drone") {
-        g.x = 180 + Math.sin(t * 0.4 + g.phase) * 140;
-        g.y = G - 200 + Math.sin(t * 1.1 + g.phase) * 25;
-      } else if (g.type === "jeep") {
-        g.x = 180 + Math.sin(t * 0.35 + g.phase) * 150;
-      } else if (g.type === "farmer") {
-        g.x = g.origin + Math.sin(t * 0.3 + g.phase) * 30;
-      }
-      g.shot -= dt;
-      g.charge = g.shot < 0.5 ? 1 : 0;
-      if (g.shot <= 0) {
-        const p = gunPos2(g), a = Math.atan2(ufo.y - p.y, ufo.x - p.x) + rnd(-0.12, 0.12), sp = 120;
-        const spread = g.type === "turret" ? [-0.2, 0, 0.2] : [0];
-        for (const o of spread) bullets.push({ x: p.x, y: p.y, vx: Math.cos(a + o) * sp, vy: Math.sin(a + o) * sp, life: 4 });
-        g.shot = rnd(2.2, 4.2);
-      }
-    }
-    bullets = bullets.filter((b) => {
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.life -= dt;
-      if (Math.hypot(b.x - ufo.x, b.y - ufo.y) < 20) {
-        shieldT = 0.35;
-        burst2(b.x, b.y, "#a4e5ef", 6);
-        if (Math.random() < 0.5) float2(ufo.x + rnd(-16, 16), ufo.y - 30, "MISS", "#a4e5ef", 7);
-        return false;
-      }
-      return b.life > 0 && b.y > -10 && b.y < H && b.x > -10 && b.x < W + 10;
-    });
-    parts = parts.filter((p) => {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 40 * dt;
-      p.life -= dt;
-      return p.life > 0;
-    });
-    floats = floats.filter((f) => {
-      f.y -= 22 * dt;
-      f.life -= dt;
-      return f.life > 0;
-    });
-  }, render2 = function() {
-    ctx.drawImage(backdrop, 0, 0);
-    for (let i = 0; i < 60; i++) {
-      const x = hash(i * 3) * W, y = hash(i * 3 + 1) * (G - 180);
-      ctx.globalAlpha = 0.25 + hash(i + 9) * 0.5 + Math.sin(t * 0.8 + i) * 0.18;
-      rect2(x, y, 1, 1, i % 5 ? "#dbdfd1" : "#a9c1e4");
-    }
-    ctx.globalAlpha = 1;
-    const sy = SHIP.y + Math.sin(t) * 2;
-    glow2(SHIP.x, sy, 70, "#85ffdb", 0.12);
-    saucer2(SHIP.x, sy, 1.55, 0, ufo.mode === "return");
-    text2("TÀU MẸ", SHIP.x, sy + 28, "#c5eac8", 7, true);
-    {
-      const f = 1 - storeLeft() / storeMs();
-      rect2(SHIP.x - 26, sy + 32, 52, 5, "#0b1424");
-      rect2(SHIP.x - 25, sy + 33, 50 * Math.min(1, f), 3, f >= 1 ? "#ffb18a" : "#9fe3f5");
-      text2("◆ " + fmtG(S.store), SHIP.x + 1, sy + 47, "#0b1424", 8, true);
-      text2("◆ " + fmtG(S.store), SHIP.x, sy + 46, "#9fe3f5", 8, true);
-      if (f < 1 && gemRoom() < 0.01 && Math.sin(t * 3) > 0) text2("HẾT NGỌC HÔM NAY · XEM QC", SHIP.x, sy + 58, "#ffb18a", 7, true);
-      if (f >= 1) {
-        glow2(SHIP.x, sy, 60, "#ffb18a", 0.12 + 0.08 * Math.sin(t * 5));
-        if (Math.sin(t * 5) > 0) text2("ĐẦY · CHẠM ĐỂ THU", SHIP.x, sy + 58, "#ffb18a", 7, true);
-      }
-    }
-    for (const g of guards) if (g.type !== "drone") drawGuard2(g);
-    for (const c of animals) if (!c.air) drawAnimal2(c);
-    if (ufo.beam) {
-      const b = G - 4;
-      beamArt2(ufo.x, ufo.y, b, (b - ufo.y) * 0.2, 1);
-    }
-    for (const c of animals) if (c.air) drawAnimal2(c);
-    for (const g of guards) if (g.type === "drone") drawGuard2(g);
-    const sp = Math.hypot(ufo.vx, ufo.vy);
-    if (sp > 80) {
-      for (let i = 1; i < 5; i++) {
-        ctx.globalAlpha = (1 - i / 5) * 0.15;
-        oval2(ufo.x - ufo.vx * 0.03 * i, ufo.y - ufo.vy * 0.03 * i, 24 - i * 2, 4, "#97f5d2");
-      }
-      ctx.globalAlpha = 1;
-    }
-    saucer2(ufo.x, ufo.y, 1, ufo.vx * 15e-4, ufo.beam);
-    if (capacity() <= 10) {
-      for (let i = 0; i < capacity(); i++) {
-        const filled = i < ufo.cargo.length, x = ufo.x - (capacity() - 1) * 3 + i * 6;
-        rect2(x - 2, ufo.y - 28, 4, 4, filled ? "#baffd5" : "#2b4a52");
-      }
-    } else {
-      text2(ufo.cargo.length + "/" + capacity(), ufo.x + 1, ufo.y - 24, "#0b1424", 7, true);
-      text2(ufo.cargo.length + "/" + capacity(), ufo.x, ufo.y - 25, "#baffd5", 7, true);
-    }
-    if (shieldT > 0) {
-      ctx.globalAlpha = shieldT * 2;
-      for (let a = 0; a < 6.28; a += 0.06) rect2(ufo.x + Math.cos(a) * 30, ufo.y - 3 + Math.sin(a) * 21, 1, 1, "#9ee6e4");
-      ctx.globalAlpha = 1;
-    }
-    if (turbo > 0) glow2(ufo.x, ufo.y, 34, "#f0c975", 0.18);
-    for (const b of bullets) {
-      glow2(b.x, b.y, 8, "#ffaf82", 0.28);
-      rect2(b.x - 2, b.y - 1, 4, 3, "#c86a6c");
-      rect2(b.x - 1, b.y - 1, 2, 2, "#ffddb0");
-    }
-    for (const p of parts) {
-      ctx.globalAlpha = Math.min(1, p.life * 2);
-      rect2(p.x, p.y, 2, 2, p.c);
-    }
-    ctx.globalAlpha = 1;
-    for (const f of floats) {
-      ctx.globalAlpha = Math.min(1, f.life * 1.5);
-      text2(f.s, f.x + 1, f.y + 1, "#0b1424", f.size, true);
-      text2(f.s, f.x, f.y, f.c, f.size, true);
-    }
-    ctx.globalAlpha = 1;
-    if (BIOME === 2) {
-      for (let i = 0; i < 50; i++) {
-        const x = (hash(i) * W + t * (9 + hash(i + 3) * 14)) % W, y = (hash(i + 1) * H + t * (6 + hash(i + 4) * 10)) % H;
-        ctx.globalAlpha = 0.3 + hash(i) * 0.4;
-        rect2(x, y, i % 5 ? 1 : 2, 1, "#d1e8e2");
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (boosted()) {
-      ctx.globalAlpha = 0.06 + 0.03 * Math.sin(t * 4);
-      rect2(0, 0, W, H, "#f0c975");
-      ctx.globalAlpha = 1;
-    }
-  }, toast2 = function(s) {
-    const el = $("#toast");
-    el.textContent = s;
-    el.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
-  }, currentRate2 = function() {
-    const now = performance.now();
-    rateWin = rateWin.filter((r2) => now - r2[0] < 9e4);
-    if (!rateWin.length) return S.rate || 0;
-    const span = Math.max(2e4, now - rateWin[0][0]);
-    const r = rateWin.reduce((a, b) => a + b[1], 0) / (span / 1e3);
-    return boosted() ? r / 2 : r;
-  }, buildUps2 = function() {
-    const box = $("#ups");
-    box.innerHTML = "";
-    for (const k in UPS) {
-      const u = UPS[k], b = document.createElement("button");
-      b.className = "up";
-      b.id = "up-" + k;
-      b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true">'.concat(u.icon, "</svg><b>").concat(u.name, '<i></i></b><span><svg viewBox="0 0 12 12" style="width:13px;height:13px;grid-row:auto" aria-hidden="true"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z" fill="#f0c975"/></svg><span class="c"></span><em></em></span><span class="qc" hidden>XEM QC</span>');
-      b.onclick = () => buy(k);
-      box.appendChild(b);
-    }
-  }, refreshHUD2 = function() {
-    $("#coins").textContent = fmt2(S.coins);
-    $("#gems").textContent = S.gems < 1e3 ? fmtG(S.gems) : fmt2(S.gems);
-    $("#stolen").textContent = fmt2(S.stolen);
-    if ($("#shop").classList.contains("open")) refreshShop2();
-  }, currentGemRate2 = function() {
-    const now = performance.now();
-    rateWinG = rateWinG.filter((r) => now - r[0] < 9e4);
-    if (rateWinG.length < 2) return S.gemRate || 0;
-    const span = Math.max(2e4, now - rateWinG[0][0]);
-    return rateWinG.reduce((a, b) => a + b[1], 0) / (span / 1e3);
-  }, refreshUI2 = function() {
-    refreshHUD2();
-    S.rate = currentRate2();
-    S.gemRate = currentGemRate2();
-    $("#rate").textContent = "+" + (S.rate < 10 ? S.rate.toFixed(1) : fmt2(S.rate)) + " / giây" + (boosted() ? " · x2" : "");
-    for (const k in UPS) {
-      const b = $("#up-" + k), ad = needAd(k), c = cost(k), poor = !ad && S.coins < c;
-      b.disabled = adBusy || poor;
-      b.classList.toggle("ok", !poor);
-      b.classList.toggle("adlv", ad);
-      b.querySelector(".qc").hidden = !ad;
-      b.querySelector(".qc").textContent = "QC " + adDone(k) + "/" + adsFor(k) + " → Lv" + (S.lv[k] + 1);
-      b.querySelector("i").textContent = "Lv" + S.lv[k];
-      b.querySelector(".c").textContent = ad ? "Miễn phí" : fmt2(c);
-      b.querySelector("em").textContent = upEffect(k);
-    }
-    const left = Math.max(0, (S.boostUntil - NOW()) / 1e3);
-    $("#boostTag").hidden = left <= 0;
-    $("#boostTag").textContent = "X2 COIN · " + mmss(left);
-    $("#boostSub").textContent = left > 0 ? "Còn " + mmss(left) : "QC · +3 phút";
-    $("#adBoost").disabled = adBusy || left > CONFIG.BOOST_MAX - CONFIG.BOOST_SECONDS;
-    const sl = Math.max(0, (S.superUntil - NOW()) / 1e3), scd = Math.max(0, CONFIG.SUPER_COOLDOWN - (NOW() - S.superUntil + CONFIG.SUPER_SECONDS * 1e3) / 1e3);
-    $("#superSub").textContent = sl > 0 ? "Còn " + mmss(sl) : scd > 0 ? "Chờ " + mmss(scd) : "QC · 3 phút";
-    $("#adSuper").disabled = adBusy || sl > 0 || scd > 0;
-    $("#crateBtn").hidden = !S.crate;
-    if ($("#wallet").classList.contains("open")) refreshWallet2();
-    const cd = Math.max(0, CONFIG.BAG_COOLDOWN - (NOW() - S.bagAt) / 1e3);
-    $("#adBag").disabled = adBusy || cd > 0;
-    $("#bagSub").textContent = cd > 0 ? "Chờ " + mmss(cd) : "QC · +" + fmt2(bagReward());
-  }, closeCrate2 = function(m) {
-    const v = crateAmt() * m;
-    S.crate = false;
-    earn2(v, false);
-    float2(180, G - 120, "+" + fmt2(v) + " coin", "#f0c975", 13);
-    $("#crate").classList.remove("open");
-    save2();
-    refreshUI2();
-  }, checkDaily2 = function() {
-    const d = today();
-    if (S.lastDay === d) return;
-    const y = new Date(NOW());
-    y.setDate(y.getDate() - 1);
-    const yd = y.getFullYear() + "-" + (y.getMonth() + 1) + "-" + y.getDate();
-    S.streak = S.lastDay === yd ? Math.min(7, S.streak + 1) : 1;
-    S.lastDay = d;
-    dyAmt = Math.round(Math.max(100, (S.rate || 0.5) * 300) * (1 + 0.25 * (S.streak - 1)));
-    $("#dyStreak").textContent = S.streak;
-    $("#dyAmt").textContent = "+" + fmt2(dyAmt) + " coin";
-    $("#daily").classList.add("open");
-    save2();
-  }, closeDaily2 = function(m) {
-    earn2(dyAmt * m, false);
-    $("#daily").classList.remove("open");
-    save2();
-    refreshUI2();
-  }, refreshWallet2 = function() {
-    rollDay2();
-    const min = CONFIG.MIN_WITHDRAW_GEMS;
-    $("#walGems").textContent = fmtG(S.gems);
-    $("#walUsd").textContent = "≈ " + toTon(S.gems).toFixed(4) + " TON";
-    $("#walMin").textContent = fmtG(Math.min(S.gems, min)) + " / " + min.toLocaleString("vi-VN");
-    $("#walBar").style.width = Math.min(100, S.gems / min * 100) + "%";
-    const sr = swapRate();
-    $("#swRate").textContent = "1 Ngọc = " + fmt2(sr) + " coin";
-    $("#sw50").disabled = S.gems < 1;
-    $("#sw500").disabled = S.gems < 10;
-    $("#swAll").disabled = S.gems < 1;
-    $("#tonAmt").textContent = "Tối thiểu " + min.toLocaleString("vi-VN");
-    $("#wdFeePct").textContent = Math.round(CONFIG.WITHDRAW_FEE * 100) + "%";
-    wdCalc2();
-  }, wdCalc2 = function() {
-    const min = CONFIG.MIN_WITHDRAW_GEMS, n = Math.floor(Number($("#wdAmt").value) || 0), fee = Math.ceil(n * CONFIG.WITHDRAW_FEE), net = n - fee, ok = n >= min && n <= Math.floor(S.gems);
-    $("#wdFee").textContent = fee.toLocaleString("vi-VN") + " Ngọc";
-    $("#wdNet").textContent = toTon(Math.max(0, net)).toFixed(4) + " TON";
-    $("#tonSend").disabled = !ok;
-    $("#tonSend").textContent = S.gems < min ? "CẦN " + min.toLocaleString("vi-VN") + " NGỌC ĐỂ RÚT" : n < min ? "NHẬP TỐI THIỂU " + min.toLocaleString("vi-VN") + " NGỌC" : n > S.gems ? "VƯỢT SỐ DƯ" : "RÚT " + n.toLocaleString("vi-VN") + " NGỌC → " + toTon(net).toFixed(4) + " TON";
-    return { n, fee, net, ok };
-  }, offerOffline2 = function(sec) {
-    if (sec < 60 || !S.rate && !S.gemRate) return;
-    const storeSec = Math.max(0, (storeMs() - (NOW() - sec * 1e3 - S.harvestAt)) / 1e3), s = Math.min(sec, CONFIG.OFFLINE_CAP, storeSec), amt = Math.floor(s * S.rate * CONFIG.OFFLINE_RATE);
-    pendingGem = Math.floor(s * (S.gemRate || 0) * CONFIG.OFFLINE_RATE * 100) / 100;
-    if (amt < 1 && pendingGem < 0.01) return;
-    pendingOff = amt;
-    $("#offTitle").textContent = "UFO đào AFK " + dur(s) + "!";
-    $("#offCopy").textContent = "Trong lúc bạn offline, UFO vẫn tự trộm thú" + (sec > CONFIG.OFFLINE_CAP ? " (tối đa " + dur(CONFIG.OFFLINE_CAP) + ")" : "") + ".";
-    const room = gemRoom(), g = Math.min(room, pendingGem);
-    $("#offAmount").innerHTML = "";
-    const c = document.createElement("div");
-    c.textContent = "+" + fmt2(amt) + " coin";
-    const gd = document.createElement("div");
-    gd.style.cssText = "color:#9fe3f5;font-size:24px";
-    gd.textContent = "+" + fmtG(g) + " Ngọc vào tàu mẹ";
-    $("#offAmount").append(c, gd);
-    {
-      const n = document.createElement("div");
-      n.style.cssText = "font-size:12px;color:#b8cbbd;font-weight:500;margin-top:4px";
-      n.textContent = pendingGem > room + 0.01 ? "Đã chạm hạn mức Ngọc hôm nay. Xem quảng cáo để mở thêm." : storeSec < Math.min(sec, CONFIG.OFFLINE_CAP) ? "Tàu mẹ đầy giữa chừng nên UFO đã nghỉ. Nhớ thu hoạch thường xuyên!" : "Chạm vào tàu mẹ để thu hoạch Ngọc về ví.";
-      $("#offAmount").append(n);
-    }
-    $("#offAd").textContent = "XEM QC · NHẬN X3 COIN";
-    $("#offline").classList.add("open");
-  }, closeOff2 = function(mult) {
-    earn2(pendingOff * mult, false);
-    const g = Math.min(gemRoom(), pendingGem);
-    if (g >= 0.01) {
-      S.store = Math.round((S.store + g) * 100) / 100;
-      S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
-    }
-    pendingOff = 0;
-    pendingGem = 0;
-    $("#offline").classList.remove("open");
-    save2();
-    refreshUI2();
-    setTimeout(checkDaily2, 400);
-  }, updateMapBtn2 = function() {
-    const m = curMap();
-    $("#mapName").textContent = m.name;
-    $("#mapLabel").innerHTML = "";
-    const a = document.createElement("span");
-    a.textContent = m.name;
-    const e = document.createElement("em");
-    e.textContent = "x" + m.mult;
-    $("#mapLabel").append(a, e);
-  }, buildShop2 = function() {
-    const list = $("#maplist");
-    list.innerHTML = "";
-    for (const m of MAPS) {
-      const card = document.createElement("div");
-      card.className = "mcard";
-      card.id = "map-" + m.id;
-      const cv = document.createElement("canvas");
-      cv.width = 92;
-      cv.height = 62;
-      card.appendChild(cv);
-      const h = document.createElement("h3");
-      h.textContent = m.name;
-      const sp = document.createElement("div");
-      sp.className = "sp";
-      sp.textContent = m.species.map((id) => KIND[id].name).join(" · ");
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      const mult = document.createElement("span");
-      mult.className = "mult";
-      mult.textContent = "Ngọc x" + m.mult;
-      const acts = document.createElement("div");
-      acts.className = "acts";
-      const b = document.createElement("button");
-      b.className = "main";
-      b.onclick = () => mapAction2(m);
-      acts.append(b);
-      meta.append(mult, acts);
-      card.append(h, sp, meta);
-      list.appendChild(card);
-    }
-  }, drawThumbs2 = function() {
-    if (thumbsDone) return;
-    thumbsDone = true;
-    MAPS.forEach((m, i) => setTimeout(() => {
-      const big = paintScene2(m, 400), c = $("#map-" + m.id + " canvas").getContext("2d");
-      c.imageSmoothingEnabled = false;
-      c.drawImage(big, 40, 400 - 64 - 150, 276, 186, 0, 0, 92, 62);
-      const sv = { ctx, P, BIOME };
-      ctx = c;
-      P = PALS[m.pal];
-      BIOME = m.biome;
-      ctx.save();
-      ctx.translate(46, 40);
-      ctx.scale(0.42, 0.42);
-      const k = KIND[m.species[0]];
-      drawAnimal2({ kind: k.id, k, x: 0, y: 0, dir: 1, phase: 0, air: false, moving: false });
-      ctx.restore();
-      ctx = sv.ctx;
-      P = sv.P;
-      BIOME = sv.BIOME;
-    }, i * 30));
-  }, refreshShop2 = function() {
-    $("#shopCoins").textContent = fmt2(S.coins) + " coin";
-    for (const m of MAPS) {
-      const card = $("#map-" + m.id), b = card.querySelector(".main"), own = S.maps.includes(m.id), here = S.map === m.id;
-      card.classList.toggle("here", here);
-      b.className = here ? "cur" : own ? "go" : "buy";
-      b.textContent = here ? "ĐANG Ở" : own ? "ĐẾN MAP" : fmt2(m.price) + " coin";
-      b.disabled = here || !own && S.coins < m.price;
-      b.classList.add("main");
-    }
-  }, openShop2 = function() {
-    $("#shop").classList.add("open");
-    refreshShop2();
-    drawThumbs2();
-    const cur = $("#map-" + S.map);
-    cur == null ? void 0 : cur.scrollIntoView({ block: "nearest" });
-  }, mapAction2 = function(m) {
-    if (S.map === m.id) return;
-    if (!S.maps.includes(m.id)) {
-      if (S.coins < m.price) return;
-      S.coins -= m.price;
-      S.maps.push(m.id);
-      notify("success");
-      toast2("Đã mua " + m.name + "!");
-    }
-    goMap2(m.id);
-  }, enterMap2 = function() {
-    const m = curMap();
-    animals = [];
-    bullets = [];
-    ufo.target = null;
-    if (ufo.mode === "beam") ufo.mode = "seek";
-    buildBackdrop2();
-    setupGuards2();
-    for (let i = 0; i < 5; i++) spawnAnimal2(true);
-    rateWin = [];
-    updateMapBtn2();
-    save2();
-    refreshUI2();
-    haptic("medium");
-    float2(180, G - 170, m.name, "#c4ee9c", 11);
-  }, goMap2 = function(id) {
-    S.map = id;
-    interstitial2();
-    const m = curMap();
-    animals = [];
-    bullets = [];
-    ufo.target = null;
-    if (ufo.mode === "beam") ufo.mode = "seek";
-    buildBackdrop2();
-    setupGuards2();
-    for (let i = 0; i < 5; i++) spawnAnimal2(true);
-    rateWin = [];
-    updateMapBtn2();
-    save2();
-    refreshUI2();
-    $("#shop").classList.remove("open");
-    haptic("medium");
-    float2(180, G - 170, m.name, "#c4ee9c", 11);
-  }, refreshShip2 = function() {
-    const left = storeLeft(), f = 1 - left / storeMs(), pct = Math.min(100, f * 100);
-    if ($("#ship").classList.contains("open")) {
-      $("#shipStore").textContent = fmtG(S.store);
-      $("#shipCap").textContent = dur(storeMin(S.lv.cargo) * 60);
-      $("#shipBar").style.width = pct + "%";
-      $("#shipLeftL").textContent = left <= 0 ? "Trạng thái" : "Đầy sau";
-      $("#shipLeft").textContent = left <= 0 ? "ĐẦY · UFO đang nghỉ" : dur(left / 1e3);
-      $("#harvest").disabled = S.store < 0.01 && left > 0;
-      const room = gemRoom();
-      $("#shipQuotaNote").hidden = room >= 0.01;
-    }
-  }, openShip2 = function() {
-    $("#ship").classList.add("open");
-    refreshShip2();
-    haptic("light");
-  }, visible2 = function(list) {
-    const seen = /* @__PURE__ */ new Set(), out = [];
-    for (const t2 of list) {
-      if (S.claimA[t2.id]) continue;
-      if (seen.has(t2.chain)) continue;
-      seen.add(t2.chain);
-      out.push(t2);
-    }
-    return out;
-  }, taskState2 = function(t2, daily) {
-    const v = daily ? S.dst[t2.stat] : t2.val(), done = daily ? S.claimD[t2.id] : S.claimA[t2.id];
-    return { v: Math.min(v, t2.goal), ok: v >= t2.goal, done };
-  }, claimable2 = function() {
-    rollDay2();
-    let n = 0;
-    for (const t2 of DAILY) {
-      const st = taskState2(t2, true);
-      if (st.ok && !st.done) n++;
-    }
-    for (const t2 of visible2(ACH.concat(REF))) {
-      if (taskState2(t2, false).ok) n++;
-    }
-    return n;
-  }, refLink2 = function() {
-    var _a2, _b2;
-    const uid = ((_b2 = (_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user) == null ? void 0 : _b2.id) || "web", b = CONFIG.BOT_USERNAME;
-    if (!b) return "";
-    return CONFIG.APP_SHORT_NAME ? "https://t.me/".concat(b, "/").concat(CONFIG.APP_SHORT_NAME, "?startapp=ref_").concat(uid) : "https://t.me/".concat(b, "?startapp=ref_").concat(uid);
-  }, shareGame2 = function() {
-    var _a2;
-    const link = refLink2();
-    if (!link) {
-      toast2("Chưa cấu hình BOT_USERNAME để tạo link mời.");
-      return;
-    }
-    const text3 = "Lái UFO trộm bò, hút thú nhận Ngọc đổi ra TON! Vào chơi cùng mình:";
-    const url = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text3);
-    try {
-      if (tg == null ? void 0 : tg.openTelegramLink) tg.openTelegramLink(url);
-      else {
-        (_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText(link);
-        toast2("Đã sao chép link mời.");
-      }
-    } catch (e) {
-      toast2("Không mở được Telegram.");
-    }
-    rollDay2();
-    S.dst.share++;
-    save2();
-    renderTasks2();
-  }, taskRow2 = function(t2, daily) {
-    const st = taskState2(t2, daily), row = document.createElement("div");
-    row.className = "task";
-    const h = document.createElement("h4");
-    h.textContent = t2.name;
-    const pg = document.createElement("div");
-    pg.className = "pg";
-    const i = document.createElement("i");
-    i.style.width = st.v / t2.goal * 100 + "%";
-    pg.appendChild(i);
-    const sm = document.createElement("small");
-    sm.textContent = st.v.toLocaleString("vi-VN") + " / " + t2.goal.toLocaleString("vi-VN") + "  ·  ";
-    const rw = document.createElement("span");
-    rw.className = "rw";
-    if (t2.gem) {
-      rw.style.color = "#9fe3f5";
-      rw.textContent = "+" + t2.gem + " Ngọc";
-    } else rw.textContent = "+" + fmt2(taskReward(t2.sec)) + " coin";
-    sm.appendChild(rw);
-    const b = document.createElement("button");
-    if (st.done) {
-      b.className = "done";
-      b.textContent = "ĐÃ NHẬN";
-      b.disabled = true;
-    } else if (st.ok) {
-      b.className = "claim";
-      b.textContent = "NHẬN";
-      b.onclick = () => claimTask2(t2, daily);
-    } else if (t2.go === "ad") {
-      b.className = "go";
-      b.textContent = "XEM QC";
-      b.onclick = async () => {
-        await showAd();
-        renderTasks2();
-      };
-    } else if (t2.go === "share") {
-      b.className = "go";
-      b.textContent = "CHIA SẺ";
-      b.onclick = shareGame2;
-    } else {
-      b.className = "done";
-      b.textContent = "CHƯA ĐỦ";
-      b.disabled = true;
-    }
-    row.append(b, h, pg, sm);
-    return row;
-  }, claimTask2 = function(t2, daily) {
-    const st = taskState2(t2, daily);
-    if (!st.ok || st.done) return;
-    if (t2.gem && API()) {
-      claimRef(t2);
-      return;
-    }
-    (daily ? S.claimD : S.claimA)[t2.id] = true;
-    if (t2.gem) {
-      S.gems = Math.round((S.gems + t2.gem) * 100) / 100;
-      S.gemsTotal += t2.gem;
-      toast2("Hoàn thành: " + t2.name + " · +" + t2.gem + " Ngọc");
-    } else {
-      const r = taskReward(t2.sec);
-      earn2(r, false);
-      toast2("Hoàn thành: " + t2.name + " · +" + fmt2(r) + " coin");
-    }
-    notify("success");
-    save2();
-    renderTasks2();
-    refreshUI2();
-  }, renderTasks2 = function() {
-    rollDay2();
-    $("#taskCoins").textContent = fmt2(S.coins) + " coin";
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === taskTab));
-    const L = $("#taskList");
-    L.innerHTML = "";
-    if (taskTab === "daily") DAILY.forEach((t2) => L.appendChild(taskRow2(t2, true)));
-    else if (taskTab === "ach") {
-      const v = visible2(ACH);
-      v.forEach((t2) => L.appendChild(taskRow2(t2, false)));
-      if (!v.length) {
-        const p = document.createElement("p");
-        p.textContent = "Bạn đã hoàn thành tất cả thành tựu!";
-        L.appendChild(p);
-      }
-    } else {
-      const box = document.createElement("div");
-      box.className = "invite";
-      const link = refLink2();
-      box.innerHTML = 'Mời bạn bè qua Telegram để nhận <b style="color:#9fe3f5">Ngọc</b> (rút ra TON được)! Mỗi bạn được tính khi đã chơi và xem đủ ' + CONFIG.REF_QUALIFY_ADS + " quảng cáo. Bạn của bạn nhận <b>+" + CONFIG.REF_WELCOME_COINS + " coin</b> quà chào mừng.";
-      const sh = document.createElement("button");
-      sh.className = "btn pri";
-      sh.style.cssText = "width:100%;margin-top:10px";
-      sh.textContent = link ? "MỜI BẠN BÈ" : "CHƯA CẤU HÌNH BOT";
-      sh.disabled = !link;
-      sh.onclick = shareGame2;
-      box.appendChild(sh);
-      L.appendChild(box);
-      visible2(REF).forEach((t2) => L.appendChild(taskRow2(t2, false)));
-    }
-    updateBadge2();
-  }, updateBadge2 = function() {
-    const n = claimable2();
-    $("#taskBadge").hidden = n < 1;
-    $("#taskBadge").textContent = n;
-  }, refWelcome2 = function() {
-    var _a2, _b2, _c2;
-    const sp = ((_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.start_param) || "";
-    if (S.refBonus || !sp.startsWith("ref_")) return;
-    if (sp === "ref_" + ((_c2 = (_b2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _b2.user) == null ? void 0 : _c2.id)) return;
-    S.refBonus = true;
-    earn2(CONFIG.REF_WELCOME_COINS, false);
-    toast2("Quà chào mừng từ bạn bè: +" + CONFIG.REF_WELCOME_COINS + " coin!");
-    save2();
-  }, frame2 = function(now) {
-    const dt = Math.min(0.05, (now - last) / 1e3 || 0.016);
-    last = now;
-    if (!paused) update2(dt);
-    render2();
-    requestAnimationFrame(frame2);
-  };
-  var initAds = initAds2, interstitial = interstitial2, demoAd = demoAd2, fresh = fresh2, parse = parse2, save = save2, load = load2, rollDay = rollDay2, applySrv = applySrv2, askPm = askPm2, grantGems = grantGems2, fmt = fmt2, fitStage = fitStage2, rect = rect2, poly = poly2, oval = oval2, text = text2, glow = glow2, pine = pine2, tree = tree2, barn = barn2, paintScene = paintScene2, buildBackdrop = buildBackdrop2, beamArt = beamArt2, saucer = saucer2, drawCattle = drawCattle2, drawAnimal = drawAnimal2, drawGuard = drawGuard2, gunPos = gunPos2, spawnAnimal = spawnAnimal2, setupGuards = setupGuards2, moveTo = moveTo2, pickTarget = pickTarget2, float = float2, burst = burst2, earn = earn2, update = update2, render = render2, toast = toast2, currentRate = currentRate2, buildUps = buildUps2, refreshHUD = refreshHUD2, currentGemRate = currentGemRate2, refreshUI = refreshUI2, closeCrate = closeCrate2, checkDaily = checkDaily2, closeDaily = closeDaily2, refreshWallet = refreshWallet2, wdCalc = wdCalc2, offerOffline = offerOffline2, closeOff = closeOff2, updateMapBtn = updateMapBtn2, buildShop = buildShop2, drawThumbs = drawThumbs2, refreshShop = refreshShop2, openShop = openShop2, mapAction = mapAction2, enterMap = enterMap2, goMap = goMap2, refreshShip = refreshShip2, openShip = openShip2, visible = visible2, taskState = taskState2, claimable = claimable2, refLink = refLink2, shareGame = shareGame2, taskRow = taskRow2, claimTask = claimTask2, renderTasks = renderTasks2, updateBadge = updateBadge2, refWelcome = refWelcome2, frame = frame2;
+(function() {
   "use strict";
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const _t0 = performance.now(), _base = (() => {
     var _a2, _b2, _c2;
     const a = Number((_c2 = (_b2 = (_a2 = window.Telegram) == null ? void 0 : _a2.WebApp) == null ? void 0 : _b2.initDataUnsafe) == null ? void 0 : _c2.auth_date);
@@ -1802,26 +347,63 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   };
   const cloud = inTG && ((_h = tg.isVersionAtLeast) == null ? void 0 : _h.call(tg, "6.9")) ? tg.CloudStorage : null;
   let adCtl = null, adInt = null, lastInt = 0;
+  function initAds() {
+    try {
+      if (!inTG || !window.Adsgram) return;
+      if (!adCtl && CONFIG.ADSGRAM_BLOCK_ID) adCtl = window.Adsgram.init({ blockId: CONFIG.ADSGRAM_BLOCK_ID });
+      if (!adInt && CONFIG.INTERSTITIAL_BLOCK_ID) adInt = window.Adsgram.init({ blockId: CONFIG.INTERSTITIAL_BLOCK_ID });
+    } catch (e) {
+    }
+  }
+  function interstitial() {
+    initAds();
+    if (!adInt || adBusy || NOW() - lastInt < CONFIG.INTERSTITIAL_GAP * 1e3) return;
+    lastInt = NOW();
+    adInt.show().catch(() => {
+    });
+  }
   let adBusy = false, adStart = 0;
+  function demoAd() {
+    return new Promise((res) => {
+      const el = $("#adscreen");
+      let n = 5;
+      $("#adCount").textContent = n;
+      el.classList.add("open");
+      const iv = setInterval(() => {
+        n--;
+        $("#adCount").textContent = Math.max(0, n);
+        if (n <= 0) {
+          done(true);
+        }
+      }, 1e3);
+      function done(ok) {
+        clearInterval(iv);
+        el.classList.remove("open");
+        $("#adSkip").onclick = null;
+        res(ok);
+      }
+      $("#adSkip").onclick = () => done(false);
+    });
+  }
   async function showAd() {
     if (adBusy && NOW() - adStart < CONFIG.AD_TIMEOUT * 1e3) return false;
     adBusy = true;
     adStart = NOW();
     paused = true;
-    refreshUI2();
+    refreshUI();
     let ok = false, adErr = null;
-    initAds2();
+    initAds();
     try {
       if (adCtl) {
         const r = await Promise.race([adCtl.show(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), CONFIG.AD_TIMEOUT * 1e3))]);
         ok = !!r && r.done !== false;
-      } else if (!inTG) ok = await demoAd2();
+      } else if (!inTG) ok = await demoAd();
       else {
-        toast2("Quảng cáo chưa sẵn sàng, thử lại sau.");
+        toast("Quảng cáo chưa sẵn sàng, thử lại sau.");
         adBusy = false;
         paused = false;
         last = performance.now();
-        refreshUI2();
+        refreshUI();
         return false;
       }
     } catch (e) {
@@ -1832,15 +414,15 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     paused = false;
     last = performance.now();
     if (ok) {
-      rollDay2();
+      rollDay();
       S.dst.ads++;
       if (API()) {
-        float2(180, G - 200, "Đang mở thêm Ngọc…", "#9fe3f5", 9);
+        float(180, G - 200, "Đang mở thêm Ngọc…", "#9fe3f5", 9);
         setTimeout(syncState, 2500);
         setTimeout(syncState, 9e3);
-      } else grantGems2();
-    } else toast2(adErr ? String(adErr && adErr.message) === "timeout" ? "Quảng cáo không phản hồi, thử lại sau." : "Hiện chưa có quảng cáo phù hợp, thử lại sau ít phút." : "Chưa xem hết quảng cáo, chưa nhận thưởng.");
-    refreshUI2();
+      } else grantGems();
+    } else toast(adErr ? String(adErr && adErr.message) === "timeout" ? "Quảng cáo không phản hồi, thử lại sau." : "Hiện chưa có quảng cáo phù hợp, thử lại sau ít phút." : "Chưa xem hết quảng cáo, chưa nhận thưởng.");
+    refreshUI();
     return ok;
   }
   const $ = (s) => document.querySelector(s);
@@ -1888,8 +470,83 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     cargo: { name: "Kho tàu mẹ", base: 360, grow: 1.15, icon: '<path d="M1 3h10v7H1Z" fill="#c3976b"/><path d="M2 4h8v5H2Z" fill="#9c7158"/><path d="M1 3h10v1H1Zm4 0h2v7H5Z" fill="#eed09a"/>' },
     value: { name: "Chợ đêm", base: 240, grow: 1.14, icon: '<path d="M2 2h8v2H2Z" fill="#b15d60"/><path d="M3 4h6v6H3Z" fill="#43505e"/><path d="M5 6h2v4H5Z" fill="#ffd89a"/><path d="M1 4h10v1H1Z" fill="#e5efdf"/>' }
   };
-  let S = fresh2();
+  function fresh() {
+    return { store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
+  }
+  let S = fresh();
+  function parse(raw) {
+    var _a2;
+    try {
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== "object") return null;
+      const s = fresh();
+      for (const k of ["askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
+      for (const k in UPS) if (Number.isInteger((_a2 = d.lv) == null ? void 0 : _a2[k])) s.lv[k] = Math.max(0, Math.min(1e5, d.lv[k]));
+      if (d.adProg && typeof d.adProg === "object") {
+        s.adProg = {};
+        for (const k in UPS) if (Number.isInteger(d.adProg[k]) && d.adProg[k] >= 0) s.adProg[k] = Math.min(d.adProg[k], 99);
+      }
+      if (Array.isArray(d.maps)) s.maps = ["m1", ...new Set(d.maps.filter((id) => MAP[id] && id !== "m1"))];
+      if (s.maps.includes(d.map)) s.map = d.map;
+      if (d.dst && typeof d.dst === "object") {
+        for (const k of ["ads", "steal", "ups", "share"]) if (Number.isFinite(d.dst[k])) s.dst[k] = d.dst[k];
+      }
+      for (const k of ["claimD", "claimA"]) if (d[k] && typeof d[k] === "object") {
+        for (const id in d[k]) if (d[k][id] === true) s[k][id] = true;
+      }
+      if (Number.isInteger(d.invites) && d.invites >= 0) s.invites = d.invites;
+      s.refBonus = d.refBonus === true;
+      for (const k of ["day", "lastDay"]) if (typeof d[k] === "string") s[k] = d[k];
+      if (typeof d.tonAddr === "string") s.tonAddr = d.tonAddr.slice(0, 80);
+      s.crate = d.crate === true;
+      return s;
+    } catch (e) {
+      return null;
+    }
+  }
   let lastCloud = 0;
+  function save(force = false) {
+    S.savedAt = NOW();
+    const raw = JSON.stringify(S);
+    try {
+      localStorage.setItem(KEY, raw);
+    } catch (e) {
+    }
+    if (cloud && (force || NOW() - lastCloud > 3e4) && raw.length < 4e3) {
+      lastCloud = NOW();
+      try {
+        cloud.setItem(KEY, raw, () => {
+        });
+      } catch (e) {
+      }
+    }
+  }
+  function load(cb) {
+    let local = null;
+    try {
+      local = parse(localStorage.getItem(KEY));
+    } catch (e) {
+    }
+    if (!cloud) {
+      cb(local);
+      return;
+    }
+    let done = false;
+    const fin = (s) => {
+      if (done) return;
+      done = true;
+      cb(s);
+    };
+    setTimeout(() => fin(local), 1500);
+    try {
+      cloud.getItem(KEY, (err, val) => {
+        const c = !err && val ? parse(val) : null;
+        fin(c && (!local || c.savedAt > local.savedAt) ? c : local);
+      });
+    } catch (e) {
+      fin(local);
+    }
+  }
   const cost = (k) => Math.floor(UPS[k].base * Math.pow(UPS[k].grow, S.lv[k]));
   const spdMul = (l) => 1 + 0.02 * l / (1 + l / 60);
   const beamMul = (l) => 1 + 0.05 * l / (1 + l / 80);
@@ -1922,33 +579,106 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
   };
   const gemPerAd = () => Math.floor(CONFIG.AD_CPM_USD / 1e3 * CONFIG.PAYOUT_SHARE / CONFIG.TON_USD * CONFIG.GEM_PER_TON * 100) / 100;
+  function rollDay() {
+    const d = today();
+    if (S.day !== d) {
+      S.day = d;
+      S.dayAds = 0;
+      S.dayGems = 0;
+      S.dst = { ads: 0, steal: 0, ups: 0, share: 0 };
+      S.claimD = {};
+      capWarned = false;
+    }
+  }
   let capWarned = false, fullWarned = false;
   const API = () => !!(CONFIG.API_URL && inTG);
   let srvQuota = 0, srvRefClaimed = {};
   async function api(path, body = {}) {
     const r = await fetch(CONFIG.API_URL.replace(/\/$/, "") + "/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(__spreadValues({ initData: tg.initData }, body)) });
     const j = await r.json().catch(() => ({ ok: false }));
-    if (r.status === 401) toast2(j.message || "Phiên hết hạn, hãy mở lại game.");
+    if (r.status === 401) toast(j.message || "Phiên hết hạn, hãy mở lại game.");
     return j;
+  }
+  function applySrv(j) {
+    if (!j || !j.ok) return;
+    if (Number.isFinite(j.gems)) S.gems = j.gems;
+    if (Number.isFinite(j.quota)) srvQuota = j.quota;
+    if (Number.isInteger(j.invites)) S.invites = j.invites;
+    if (j.refClaimed) srvRefClaimed = j.refClaimed;
+    if (Number.isFinite(j.dayAds)) S.dayAds = j.dayAds;
+    save();
+    refreshHUD();
+  }
+  function askPm() {
+    var _a2;
+    try {
+      const u = (_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user;
+      if (!API() || !u || u.allows_write_to_pm || S.askedPm || !tg.requestWriteAccess) return;
+      setTimeout(() => {
+        if (S.askedPm) return;
+        S.askedPm = 1;
+        save();
+        tg.requestWriteAccess((ok) => {
+          if (ok) {
+            api("subscribe").catch(() => {
+            });
+            toast("Đã bật nhắc nhở hằng ngày từ bot 🔔");
+          }
+        });
+      }, 2e4);
+    } catch (e) {
+    }
   }
   async function syncState() {
     if (!API()) return;
     try {
-      applySrv2(await api("state"));
+      applySrv(await api("state"));
     } catch (e) {
     }
   }
   const gemRoom = () => {
-    rollDay2();
+    rollDay();
     if (API()) return Math.max(0, Math.round((srvQuota - S.store) * 100) / 100);
     return Math.max(0, CONFIG.FREE_DAILY_GEMS + S.dayAds * gemPerAd() - S.dayGems);
   };
+  function grantGems() {
+    rollDay();
+    if (S.dayAds >= CONFIG.DAILY_GEM_ADS) return;
+    const g = gemPerAd();
+    S.dayAds++;
+    capWarned = false;
+    float(180, G - 200, "UFO trộm thêm được " + fmtG(g) + " Ngọc", "#9fe3f5", 9);
+    save();
+  }
+  function fmt(n) {
+    n = Math.floor(n);
+    if (n < 1e3) return String(n);
+    const u = ["K", "M", "B", "T", "Qa"];
+    let i = -1;
+    while (n >= 1e3 && i < u.length - 1) {
+      n /= 1e3;
+      i++;
+    }
+    return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i];
+  }
   const mmss = (s) => "".concat(Math.floor(s / 60), ":").concat(String(Math.floor(s % 60)).padStart(2, "0"));
   const canvas = $("#scene");
   let ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   const W = 360, SHIP = { x: 180, y: 66 };
   let H = 520, G = 456, BEAM_Y = 316;
+  function fitStage() {
+    const st = $("#stage"), r = st.clientHeight / Math.max(1, st.clientWidth);
+    const nh = Math.round(Math.max(330, Math.min(760, W * r)));
+    if (nh === H && backdrop) return;
+    H = nh;
+    G = H - 64;
+    BEAM_Y = G - 140;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+    buildBackdrop();
+    for (const c of animals) if (!c.air) c.y = c.kind === "fish" ? G - 5 : G - 8;
+  }
   let t = 0, last = performance.now(), paused = false, turbo = 0, shieldT = 0, toastTimer = 0, rateWin = [], rateWinG = [], cargoVal = 0, cargoGem = 0;
   let ufo = { x: 180, y: 180, vx: 0, vy: 0, mode: "seek", target: null, cargo: [], beam: false };
   let animals = [], bullets = [], parts = [], floats = [], guards = [], spawnT = 0, nextId = 1;
@@ -1957,9 +687,890 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
+  function rect(x, y, w, h, c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  }
+  function poly(p, c) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+    ctx.closePath();
+    ctx.fill();
+  }
+  function oval(x, y, rx, ry, c) {
+    for (let r = -Math.ceil(ry); r <= ry; r++) {
+      const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - r * r / (ry * ry))));
+      if (w) rect(x - w, y + r, w * 2, 1, c);
+    }
+  }
+  function text(s, x, y, c, size = 7, bold = false) {
+    ctx.fillStyle = c;
+    ctx.font = "".concat(bold ? "bold " : "").concat(size, "px monospace");
+    ctx.textAlign = "center";
+    ctx.fillText(s, Math.round(x), Math.round(y));
+  }
+  function glow(x, y, r, c, a = 0.3) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = a;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, c);
+    g.addColorStop(0.35, c + "88");
+    g.addColorStop(1, c + "00");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
   let P = PALS[0], BIOME = 0, POND = false;
   const POND_L = 22, POND_R = 238;
   let backdrop = null;
+  function pine(x, y, h, col) {
+    rect(x - 1, y - h * 0.7, 3, h * 0.7, "#384952");
+    for (let k = 0; k < 5; k++) {
+      const top = y - h + k * h * 0.14, w = 4 + k * h * 0.08;
+      poly([[x, top], [x - w, top + h * 0.34], [x + w, top + h * 0.34]], col);
+      rect(x - w * 0.4, top + h * 0.2, w * 0.9, 1, BIOME === 2 ? "#9cbdbb" : "#568c79");
+    }
+    if (BIOME === 2) for (let k = 0; k < 3; k++) rect(x - 3 - k * 2, y - h + 7 + k * h * 0.2, 6 + k * 4, 2, "#c4dcd2");
+  }
+  function tree(x, y, sz) {
+    if (BIOME === 1) {
+      const o = "#28434e", z = sz + 10;
+      rect(x - 4, y - z, 8, z, o);
+      rect(x - 2, y - z, 4, z, P.leaf[1]);
+      rect(x - 11, y - z + 7, 9, 6, o);
+      rect(x - 13, y - z, 5, 13, o);
+      rect(x - 12, y - z + 1, 3, 9, P.leaf[2]);
+      rect(x + 2, y - z + 14, 11, 6, o);
+      rect(x + 9, y - z + 3, 5, 16, o);
+      rect(x + 10, y - z + 4, 3, 12, P.leaf[1]);
+      rect(x - 1, y - z + 2, 1, z - 3, P.leaf[3]);
+      return;
+    }
+    if (BIOME === 2) {
+      pine(x, y, sz + 16, P.leaf[0]);
+      return;
+    }
+    rect(x - 3, y - 24, 6, 24, "#203b3d");
+    rect(x - 1, y - 24, 3, 24, "#686348");
+    for (let k = 0; k < 7; k++) {
+      const dx = Math.sin(k * 2.7) * sz * 0.35, dy = -sz + Math.cos(k * 2.2) * sz * 0.16;
+      oval(x + dx, y + dy, sz * 0.28, sz * 0.23, P.leaf[0]);
+      oval(x + dx - 1, y + dy - 3, sz * 0.25, sz * 0.19, P.leaf[1]);
+      oval(x + dx - 3, y + dy - 5, sz * 0.19, sz * 0.13, P.leaf[2]);
+    }
+    for (let k = 0; k < 40; k++) {
+      const dx = (hash(k + x) - 0.5) * sz * 0.9, dy = -sz + (hash(k + x + 8) - 0.5) * sz * 0.5;
+      rect(x + dx, y + dy, 2, 1, k % 4 ? P.leaf[1] : P.leaf[3]);
+    }
+  }
+  function barn(x, y) {
+    const snow = BIOME === 2, desert = BIOME === 1;
+    glow(x + 34, y - 17, 48, "#ffb675", 0.22);
+    rect(x + 6, y - 36, 65, 38, "#243b45");
+    rect(x + 57, y - 40, 17, 40, desert ? "#90675b" : "#723f4a");
+    rect(x + 1, y - 38, 58, 38, desert ? "#bd8870" : "#b15d60");
+    for (let i = 0; i < 11; i++) {
+      rect(x + 3 + i * 5, y - 37, 1, 36, "#6c414b");
+      rect(x + 4 + i * 5, y - 35, 1, 32, "#cb7770");
+    }
+    poly([[x - 7, y - 36], [x + 28, y - 64], [x + 74, y - 43], [x + 78, y - 35]], "#172d3e");
+    poly([[x - 4, y - 37], [x + 28, y - 59], [x + 65, y - 38]], snow ? "#cde3de" : "#43505e");
+    poly([[x + 29, y - 59], [x + 74, y - 42], [x + 75, y - 37], [x + 64, y - 38]], snow ? "#99bcc0" : "#283c51");
+    for (let r = 0; r < 5; r++) {
+      const w = 8 + r * 9;
+      rect(x + 28 - w / 2, y - 56 + r * 4, w, 1, "#68717a");
+    }
+    rect(x - 4, y - 37, 68, 2, "#bd9680");
+    rect(x - 1, y, 76, 3, "#3c4145");
+    rect(x + 20, y - 26, 22, 27, "#332f3e");
+    rect(x + 22, y - 24, 18, 23, "#66404a");
+    rect(x + 30, y - 24, 2, 24, "#c3977c");
+    rect(x + 21, y - 26, 22, 2, "#f0c4a0");
+    for (let k = 0; k < 17; k++) {
+      rect(x + 22 + k, y - 22 + k, 1, 2, "#a7836c");
+      rect(x + 39 - k, y - 22 + k, 1, 2, "#a7836c");
+    }
+    for (const dx of [7, 46]) {
+      rect(x + dx - 1, y - 28, 10, 14, "#2d3544");
+      rect(x + dx, y - 27, 8, 11, "#ffd89a");
+      rect(x + dx + 1, y - 26, 5, 4, "#fff0bc");
+      rect(x + dx + 3, y - 27, 1, 11, "#ae785d");
+      rect(x + dx, y - 22, 8, 1, "#ae785d");
+    }
+    rect(x + 25, y - 48, 9, 8, "#222f43");
+    rect(x + 27, y - 47, 5, 5, "#ffc88c");
+    rect(x + 59, y - 62, 7, 17, "#293d4b");
+    rect(x + 58, y - 64, 9, 3, "#697b81");
+    if (snow) {
+      rect(x + 3, y - 36, 52, 3, "#d8e9db");
+      rect(x + 57, y - 62, 11, 2, "#d8e9db");
+    }
+  }
+  function paintScene(map, h) {
+    const sv = { H, G, P, BIOME, POND, ctx };
+    H = h;
+    G = h - 64;
+    P = PALS[map.pal];
+    BIOME = map.biome;
+    POND = !!map.pond;
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const g = ctx.createLinearGradient(0, 0, 0, G);
+    g.addColorStop(0, P.sky[0]);
+    g.addColorStop(0.55, P.sky[1]);
+    g.addColorStop(1, P.sky[2]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 70; i++) {
+      ctx.globalAlpha = 0.08;
+      oval(hash(i + 500) * W, 40 + hash(i + 600) * Math.max(60, G - 220), 30 + hash(i) * 30, 3, "#b6bacb");
+    }
+    ctx.globalAlpha = 1;
+    if (BIOME === 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let j = 0; j < 5; j++) {
+        ctx.globalAlpha = 0.04;
+        for (let x = 0; x < W; x += 3) {
+          const yy = G * 0.28 + Math.sin(x * 0.02 + j * 0.4) * 20 + j * 4;
+          rect(x, yy, 3, 22 + Math.sin(x * 0.03) * 12, j % 2 ? "#9b73d5" : "#72efbb");
+        }
+      }
+      ctx.restore();
+    }
+    const mx = 292, my = Math.min(150, G * 0.38);
+    glow(mx, my, 60, "#abc9c2", 0.25);
+    oval(mx, my, 22, 22, "#8eaaa9");
+    oval(mx - 2, my - 2, 20, 20, "#d9dfc4");
+    oval(mx - 5, my - 5, 16, 15, "#e5e5cb");
+    for (let i = 0; i < 18; i++) {
+      const a = hash(i) * 6.28, r = hash(i + 22) * 16;
+      oval(mx + Math.cos(a) * r, my + Math.sin(a) * r, 1 + hash(i + 1) * 2, 1 + hash(i + 3) * 2, i % 3 ? "#b9c7b5" : "#cbd1b9");
+    }
+    for (let l = 0; l < 3; l++) {
+      const pts = [[0, H]], base = G - 140 + l * 42;
+      if (BIOME === 1) {
+        for (let x = 0; x <= W + 8; x += 8) {
+          const ter = Math.floor(hash(Math.floor(x / 40) + l * 11) * 4) * 11;
+          pts.push([x, base - ter]);
+          pts.push([x + 8, base - ter]);
+        }
+      } else for (let x = 0; x <= W + 4; x += 4) {
+        const s = l * 3.1 + map.pal;
+        pts.push([x, Math.round((base - Math.sin(x * 0.016 + s) * 18 - Math.sin(x * 0.035 + s) * 9 - Math.cos(x * 7e-3 + s) * 12) / 2) * 2]);
+      }
+      pts.push([W, H]);
+      poly(pts, P.ridges[l]);
+      if (BIOME === 2 && l < 2) for (let i = 0; i < 7; i++) {
+        const x = i * 58 + l * 21, y = base - Math.sin(x * 0.016 + l * 3.1 + map.pal) * 18 - 10;
+        poly([[x - 14, y + 8], [x, y - 4], [x + 16, y + 12], [x + 4, y + 8], [x - 3, y + 12]], "#c5ded8");
+      }
+      if (BIOME === 1) for (let i = 0; i < 30; i++) {
+        const x = hash(i + l * 17) * W, y = base + 10 + hash(i + 7) * 20;
+        rect(x, y, 6 + hash(i + 3) * 14, 1, l === 0 ? "#80546b" : "#b47b70");
+      }
+    }
+    const pc = BIOME === 1 ? "#8b6765" : BIOME === 2 ? "#467585" : "#305e68";
+    for (let i = 0; i < 18; i++) {
+      const x = i * 21 + hash(i + 9) * 14;
+      pine(x, G - 34 + hash(i) * 10, 18 + hash(i + 2) * 22, pc);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 40 + hash(i + 820) * 280, y = G - 30 + hash(i + 830) * 5;
+      rect(x, y - 8, 12, 8, "#2d4b59");
+      poly([[x - 2, y - 8], [x + 5, y - 15], [x + 14, y - 8]], "#49606b");
+      rect(x + 3, y - 5, 2, 3, "#e3ca91");
+    }
+    rect(0, G - 18, W, 18, P.turf[0]);
+    for (let i = 0; i < 220; i++) {
+      const x = hash(i + 201) * W, y = G - 17 + hash(i + 17) * 16;
+      rect(x, y, 1 + hash(i) * 3, 1, P.turf[i % 3]);
+    }
+    barn(262, G - 3);
+    tree(POND ? 250 : 20, G - 2, 30);
+    if (!POND) tree(238, G - 2, 26);
+    if (!POND) {
+      for (let i = 0; i < 6; i++) {
+        const x = 40 + i * 22;
+        rect(x - 1, G - 14, 3, 15, "#34484b");
+        rect(x, G - 15, 2, 14, "#b8aa80");
+        if (i < 5) {
+          rect(x + 1, G - 11, 22, 2, "#a29d75");
+          rect(x + 1, G - 5, 22, 2, "#7c8d6b");
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        const x = 180 + k * 7;
+        rect(x, G - 11, 7, 10, "#9c885d");
+        rect(x, G - 11, 7, 2, "#dfc58c");
+      }
+    }
+    rect(0, G, W, H - G, P.dirt[0]);
+    rect(0, G, W, 7, P.turf[0]);
+    rect(0, G, W, 2, P.turf[2]);
+    rect(0, G + 7, W, 6, P.dirt[2]);
+    rect(0, G + 13, W, 9, P.dirt[1]);
+    for (let i = 0; i < 120; i++) {
+      const x = hash(i + 7) * W, y = G + 24 + hash(i + 19) * 55;
+      rect(x, y, 1 + Math.floor(hash(i + 33) * 4), 1, P.dirt[i % 3]);
+    }
+    for (let i = 0; i < 75; i++) {
+      const x = i * 5;
+      rect(x, G + 2, 3, 3 + hash(i + 3) * 5, P.turf[i % 2]);
+    }
+    if (POND) {
+      const l = POND_L, r = POND_R;
+      rect(l - 4, G - 14, r - l + 8, 18, "#263e50");
+      rect(l, G - 13, r - l, 16, P.water[0]);
+      rect(l + 1, G - 13, r - l - 2, 2, P.water[2]);
+      for (let i = 0; i < 20; i++) rect(l + 4 + i * 10.5, G - 9 + i % 3 * 3, 5, 1, P.water[1]);
+      for (const x of [80, 170]) {
+        rect(x, G - 16, 7, 22, "#455968");
+        rect(x + 1, G - 17, 5, 21, "#b8a280");
+        rect(x - 7, G - 3, 21, 2, "#d1b793");
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = l + 6 + i * 26;
+        rect(x, G - 20, 1, 9, "#6baf91");
+        rect(x - 2, G - 23, 3, 5, "#cab382");
+      }
+    }
+    for (let i = 0; i < 50; i++) {
+      const x = hash(i + 62) * W, y = G + 35 + hash(i + 45) * 40;
+      rect(x, y - 4, 1, 5, P.turf[0]);
+      if (i % 5 === 0) {
+        rect(x - 1, y - 5, 3, 2, BIOME === 2 ? "#c5e5de" : i % 2 ? "#f3c37d" : "#ae9cda");
+      }
+    }
+    const out = cv;
+    H = sv.H;
+    G = sv.G;
+    P = sv.P;
+    BIOME = sv.BIOME;
+    POND = sv.POND;
+    ctx = sv.ctx;
+    return out;
+  }
+  function buildBackdrop() {
+    const m = curMap();
+    backdrop = paintScene(m, H);
+    P = PALS[m.pal];
+    BIOME = m.biome;
+    POND = !!m.pond;
+  }
+  function beamArt(x, y, bottom, width, k = 1) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let j = 0; j < 4; j++) {
+      ctx.globalAlpha = (0.025 + j * 0.022) * k;
+      const inset = j * width * 0.17;
+      poly([[x - 12 + j * 2, y + 7], [x + 12 - j * 2, y + 7], [x + width - inset, bottom], [x - width + inset, bottom]], "#8dffce");
+    }
+    for (let i = 0; i < 16; i++) {
+      const p = ((i / 16 - t * 0.36) % 1 + 1) % 1, yy = y + 10 + p * (bottom - y - 10), half = 5 + p * width * 0.75;
+      ctx.globalAlpha = (0.12 + p * 0.1) * k;
+      rect(x - half, yy, half * 2, 1, "#c5ffe2");
+    }
+    ctx.globalAlpha = 0.6 * k;
+    oval(x, bottom, width, 3, "#a6f6ba");
+    ctx.restore();
+    glow(x, bottom, 40, "#97ffd6", 0.25 * k);
+  }
+  function saucer(x, y, s = 1, tilt = 0, on = false) {
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(tilt);
+    ctx.scale(s, s);
+    oval(0, 4, 27, 8, "#172d40");
+    oval(0, 1, 25, 7, "#657d85");
+    oval(0, -1, 22, 5, "#c1cbb2");
+    rect(-17, -7, 34, 5, "#243f51");
+    rect(-14, -12, 28, 7, "#243f51");
+    rect(-10, -17, 20, 6, "#243f51");
+    rect(-6, -19, 12, 3, "#243f51");
+    rect(-13, -11, 26, 7, "#469b9b");
+    rect(-9, -16, 18, 10, "#74ccbb");
+    rect(-5, -18, 10, 5, "#a6e9cd");
+    rect(4, -15, 5, 10, "#376d81");
+    rect(-8, -14, 2, 6, "#dbffdb");
+    rect(-3, -11, 7, 7, "#9fd78c");
+    rect(-4, -9, 9, 4, "#9fd78c");
+    rect(-3, -10, 2, 3, "#173848");
+    rect(2, -10, 2, 3, "#173848");
+    rect(-1, -5, 2, 1, "#4c7f6a");
+    oval(0, -1, 23, 4, "#b9c9b4");
+    oval(0, 3, 27, 4, "#7a9691");
+    rect(-22, 2, 44, 2, "#b5d1bc");
+    rect(-18, 6, 36, 3, "#354e67");
+    rect(-12, 9, 24, 2, "#20364f");
+    rect(-7, 10, 14, 2, "#75b7b0");
+    rect(-18, -2, 8, 1, "#eef0c8");
+    for (let i = 0; i < 7; i++) {
+      const lit = (i + Math.floor(t * 5)) % 5 === 0;
+      rect(-21 + i * 7, 3, 3, 2, lit ? "#ffe9a5" : "#a0ffcd");
+    }
+    rect(-6, 8, 12, 2, on ? "#b6ffe3" : "#5b9f9b");
+    ctx.restore();
+    glow(x, y + 3, 30 * s, "#85ffdb", 0.17);
+  }
+  function drawCattle(c, x, y, walking, cycle) {
+    const ink = "#1f3440", cream = c.kind === "buffalo" ? "#778b91" : c.kind === "cattle" ? "#c89e72" : "#f4e5c4", shade = c.kind === "buffalo" ? "#4e6675" : c.kind === "cattle" ? "#997455" : "#b8b9a3", spot = c.kind === "buffalo" ? "#4b606c" : c.kind === "cattle" ? "#875c4b" : "#40535a";
+    rect(-6, 1, 3, 7 + (walking ? cycle : 0), ink);
+    rect(4, 1, 3, 7 - (walking ? cycle : 0), ink);
+    if (c.kind === "dairy") {
+      rect(-4, 2, 9, 4, "#d69c98");
+    }
+    const tail = Math.round(Math.sin(t * 3 + c.phase) * 2);
+    rect(-13, -5, 3, 8, ink);
+    rect(-12, -5, 1, 7, shade);
+    rect(-14 + tail, 1, 3, 3, spot);
+    rect(-10, -8, 18, 12, ink);
+    rect(-12, -5, 22, 7, ink);
+    rect(-9, -9, 14, 2, ink);
+    rect(-9, -7, 17, 10, cream);
+    rect(-10, -5, 20, 6, cream);
+    rect(-9, 0, 17, 3, shade);
+    rect(-7, -7, 12, 1, "#fff4d8");
+    rect(-9, -6, 5, 5, spot);
+    rect(1, -7, 5, 4, spot);
+    rect(4, -5, 4, 3, spot);
+    const a = walking ? Math.round(cycle * 1.3) : 0;
+    rect(-7, 2, 4, 6 + a, ink);
+    rect(-6, 2, 2, 4 + a, cream);
+    rect(-7, 7 + a, 4, 2, spot);
+    rect(5, 2, 4, 6 - a, ink);
+    rect(6, 2, 2, 4 - a, cream);
+    rect(5, 7 - a, 4, 2, spot);
+    rect(7, -10, 8, 11, ink);
+    rect(6, -8, 11, 7, ink);
+    rect(8, -9, 6, 8, cream);
+    rect(7, -7, 9, 5, cream);
+    rect(7, -9, 3, 4, spot);
+    rect(13, -4, 5, 5, ink);
+    rect(13, -3, 4, 3, "#e4a7a0");
+    rect(12, -7, 2, 2, "#243846");
+    rect(12, -7, 1, 1, "#fff");
+    rect(6, -11, 4, 3, ink);
+    rect(14, -11, 3, 3, ink);
+    rect(9, -13, 2, 4, "#decc9f");
+    rect(14, -13, 2, 3, "#decc9f");
+    if (c.kind === "buffalo") {
+      rect(4, -13, 6, 2, "#c6c6ae");
+      rect(3, -16, 2, 4, "#c6c6ae");
+      rect(14, -13, 7, 2, "#c6c6ae");
+      rect(19, -17, 2, 5, "#c6c6ae");
+    }
+  }
+  function drawAnimal(c) {
+    const x = Math.round(c.x), y = Math.round(c.y), walk = Math.round(Math.sin(t * 7 + c.phase)), walking = !c.air && c.moving, cycle = Math.sin(t * 7 + c.phase);
+    if (!c.air && c.kind !== "fish") {
+      ctx.globalAlpha = 0.22;
+      oval(x, G - 6, 11, 2, "#102e35");
+      ctx.globalAlpha = 1;
+    } else if (c.air) glow(x, y, 16, "#a4ffd7", 0.2);
+    ctx.save();
+    ctx.translate(x, y + (c.air ? Math.sin(t * 10) : 0));
+    ctx.scale(c.dir, 1);
+    if (c.air) ctx.rotate(Math.sin(t * 6) * 0.09);
+    const ink = "#233746", w = walking ? walk : 0;
+    if (["cattle", "dairy", "buffalo"].includes(c.kind)) drawCattle(c, x, y, walking, cycle);
+    else if (c.kind === "chicken" || c.kind === "duck") {
+      const duck = c.kind === "duck", body = duck ? "#e4e2bb" : "#fff0cc";
+      rect(-4, 4, 2, 4 + w, "#b67b4f");
+      rect(3, 4, 2, 4 - w, "#b67b4f");
+      oval(-1, 0, 9, 6, ink);
+      oval(-2, -1, 8, 5, body);
+      rect(-11, -5, 4, 5, ink);
+      rect(-10, -4, 4, 3, duck ? "#cfb992" : "#f3dfb4");
+      oval(8, -5, 5, 5, ink);
+      oval(8, -5, 4, 4, duck ? "#4f8a73" : body);
+      rect(8, -7, 1, 2, "#172f40");
+      rect(11, -5, 5, 2, "#e7a755");
+      if (!duck) {
+        rect(6, -12, 3, 4, "#c96c67");
+        rect(8, -13, 3, 5, "#e68b76");
+      }
+    } else if (c.kind === "pig" || c.kind === "boar") {
+      const boar = c.kind === "boar", skin = boar ? "#9b7861" : "#efb3ad", shade = boar ? "#6e5853" : "#c58d95";
+      rect(-7, 3, 3, 6 + w, ink);
+      rect(4, 3, 3, 6 - w, ink);
+      oval(0, -1, 13, 8, ink);
+      oval(0, -2, 12, 7, skin);
+      oval(-2, 1, 10, 3, shade);
+      oval(10, -2, 7, 6, ink);
+      oval(10, -3, 6, 5, skin);
+      rect(8, -6, 2, 2, ink);
+      rect(13, -2, 6, 4, ink);
+      rect(13, -2, 5, 3, boar ? "#b89c78" : "#df929e");
+      poly([[7, -6], [5, -12], [11, -8]], ink);
+      if (boar) {
+        for (let k = 0; k < 6; k++) rect(-8 + k * 3, -10, 2, 3, ink);
+        rect(13, 0, 2, 4, "#e8d9ac");
+      }
+    } else if (c.kind === "fish") {
+      poly([[-7, -1], [-16, -7], [-15, 6]], ink);
+      poly([[-8, 0], [-14, -5], [-13, 4]], "#d88c64");
+      oval(0, 0, 11, 6, ink);
+      oval(0, -1, 10, 5, "#edb46f");
+      rect(-5, -4, 9, 1, "#ffdc9a");
+      rect(-3, 2, 9, 2, "#c38360");
+      poly([[-2, -4], [2, -10], [7, -4]], "#af7b6a");
+      poly([[-2, 2], [3, 7], [6, 2]], "#d49165");
+      rect(6, -3, 2, 2, "#213e50");
+      rect(6, -3, 1, 1, "#fff9dc");
+    } else if (c.kind === "sheep") {
+      rect(-7, 3, 3, 6 + w, ink);
+      rect(5, 3, 3, 6 - w, ink);
+      oval(0, -1, 14, 9, ink);
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        oval(Math.cos(a) * 8, -2 + Math.sin(a) * 4, 5, 4, k % 2 ? "#e2d5b8" : "#f5e8c9");
+      }
+      oval(1, -2, 8, 5, "#f6ebcf");
+      oval(12, -3, 5, 6, ink);
+      oval(12, -3, 4, 5, "#65716e");
+      rect(13, -5, 2, 2, "#fff2d1");
+    } else {
+      const deer = c.kind === "reindeer", skin = deer ? "#bc9574" : "#d0ba91";
+      rect(-6, 2, 3, 7 + w, ink);
+      rect(5, 2, 3, 7 - w, ink);
+      oval(0, -2, 11, 6, ink);
+      oval(0, -3, 10, 5, skin);
+      rect(7, -10, 5, 11, ink);
+      rect(8, -10, 3, 9, skin);
+      oval(12, -10, 5, 4, ink);
+      oval(12, -10, 4, 3, skin);
+      rect(14, -11, 1, 1, ink);
+      rect(9, -18, 2, 6, "#b1b69b");
+      rect(14, -19, 2, 7, "#b1b69b");
+      if (deer) {
+        rect(6, -20, 2, 4, "#b1b69b");
+        rect(14, -21, 6, 2, "#b1b69b");
+        rect(18, -24, 2, 5, "#b1b69b");
+      }
+    }
+    ctx.restore();
+    if (c.kind === "fish" && !c.air) {
+      ctx.globalAlpha = 0.4;
+      rect(x - 12, G - 10, 6, 1, "#c6eff0");
+      rect(x + 8, G - 8, 7, 1, "#b2e5db");
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawGuard(g) {
+    const x = Math.round(g.x);
+    if (g.type === "farmer") {
+      const aim = x + Math.sin(t * 0.7 + g.phase) * 50;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.03 * (3 - i);
+        poly([[x - 3, G - 13], [aim - 26 + i * 7, G - 170], [aim + 26 - i * 7, G - 170], [x + 2, G - 13]], "#ffe9ac");
+      }
+      ctx.restore();
+      const y = G - 1, leg = Math.round(Math.sin(t * 3 + g.phase));
+      oval(x, y + 2, 8, 2, "#253e43");
+      rect(x - 4, y - 10, 8, 10, "#263d4b");
+      rect(x - 3, y - 10, 6, 7, "#9d775e");
+      rect(x - 3, y - 4, 2, 6 + leg, "#34424d");
+      rect(x + 2, y - 4, 2, 6 - leg, "#34424d");
+      rect(x - 4, y - 16, 8, 7, "#243643");
+      rect(x - 3, y - 15, 6, 5, "#dcb591");
+      rect(x - 6, y - 18, 12, 3, "#384952");
+      rect(x - 3, y - 21, 7, 4, "#8d9a83");
+      rect(x + 3, y - 12, 10, 2, "#3b4656");
+      if (g.charge > 0) text("!", x, y - 27, "#ffd8a0", 9, true);
+    } else if (g.type === "turret") {
+      const y = G - 35;
+      rect(x - 9, G - 6, 18, 6, "#263c4e");
+      poly([[x - 7, G - 6], [x - 5, G - 31], [x + 5, G - 31], [x + 7, G - 6]], "#63848b");
+      for (let i = 0; i < 4; i++) rect(x - 5, G - 9 - i * 6, 10, 1, "#a8c0b6");
+      oval(x, y, 12, 7, "#2d455d");
+      oval(x, y - 1, 10, 5, "#77979b");
+      const a = Math.atan2(ufo.y - y, ufo.x - x);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      rect(0, -3, 20, 6, "#314c5d");
+      rect(2, -2, 17, 2, "#9fb8ab");
+      rect(18, -3, 3, 6, g.charge > 0 ? "#ffc291" : "#9acbbd");
+      ctx.restore();
+      if (g.charge > 0) glow(x, y, 22, "#ffbc92", 0.3);
+    } else if (g.type === "drone") {
+      const y = Math.round(g.y);
+      glow(x, y, 22, "#f0a2bd", 0.15);
+      rect(x - 13, y - 3, 26, 7, "#263e58");
+      rect(x - 10, y - 5, 20, 9, "#7488a3");
+      rect(x - 6, y - 3, 12, 4, "#a9b9c2");
+      rect(x - 3, y - 1, 6, 3, g.charge > 0 ? "#ffbd92" : "#eaa0b5");
+      for (const dx of [-19, 19]) {
+        rect(x + dx - 8, y - 7, 16, 1, "#668699");
+        rect(x + dx - 1, y - 6, 3, 7, "#405974");
+      }
+    } else if (g.type === "jeep" && POND) {
+      const y = G - 8;
+      poly([[x - 24, G - 3], [x + 25, G - 3], [x + 17, G + 4], [x - 17, G + 4]], "#314a60");
+      rect(x - 19, G - 5, 38, 3, "#a3c6b9");
+      rect(x - 10, y - 8, 18, 9, "#a9c3bf");
+      rect(x - 7, y - 7, 11, 5, "#4a8399");
+      rect(x + 5, y - 13, 2, 8, "#d9dcc4");
+      rect(x + 5, y - 13, 10, 3, "#c3a1bd");
+      rect(x + 9, y - 3, 8, 2, g.charge > 0 ? "#ffc291" : "#9acbbd");
+    } else if (g.type === "jeep") {
+      const y = G - 13;
+      oval(x - 10, G - 3, 6, 6, "#203444");
+      oval(x + 12, G - 3, 6, 6, "#203444");
+      oval(x - 10, G - 3, 3, 3, "#829496");
+      oval(x + 12, G - 3, 3, 3, "#829496");
+      rect(x - 23, y - 2, 46, 11, "#2a4651");
+      rect(x - 21, y - 3, 42, 9, "#768f74");
+      rect(x - 10, y - 12, 22, 10, "#a5b390");
+      rect(x - 7, y - 10, 8, 6, "#54878e");
+      rect(x + 3, y - 10, 6, 6, "#54878e");
+      rect(x - 3, y - 16, 11, 4, "#344d58");
+      rect(x + 4, y - 15, 11, 2, "#a9bba8");
+      rect(x - 3, y - 19, 4, 3, g.charge > 0 ? "#ffc291" : "#9acbbd");
+    }
+  }
+  function gunPos(g) {
+    return g.type === "turret" ? { x: g.x, y: G - 35 } : g.type === "drone" ? { x: g.x, y: g.y } : g.type === "jeep" ? { x: g.x, y: G - 30 } : { x: g.x + 6, y: G - 14 };
+  }
+  function spawnAnimal(initial = false) {
+    const m = curMap(), k = KIND[m.species[Math.floor(Math.random() * m.species.length)]], water = k.id === "fish";
+    if (water) {
+      const x = rnd(POND_L + 14, POND_R - 14);
+      animals.push({ id: nextId++, kind: k.id, k, x, y: G - 5, home: x, dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * 8, air: false, moving: true, wait: 0, taken: false });
+      burst(x, G - 6, "#b2e5db", 8);
+      return;
+    }
+    const fromLeft = Math.random() < 0.5, home = rnd(30, 330);
+    animals.push({ id: nextId++, kind: k.id, k, x: initial ? home : fromLeft ? -16 : W + 16, y: G - 8, home, dir: fromLeft ? 1 : -1, phase: Math.random() * 8, air: false, moving: true, wait: 0, taken: false });
+  }
+  function setupGuards() {
+    const list = curMap().enemies, xs = [60, 320, 150, 220];
+    guards = list.map((type, i) => ({ type, x: xs[i % 4], origin: xs[i % 4], y: 200, phase: i * 1.7, shot: rnd(1.5, 3.5), charge: 0 }));
+  }
+  function moveTo(tx, ty, dt) {
+    const sp = flySpeed(), dx = tx - ufo.x, dy = ty - ufo.y, d = Math.hypot(dx, dy);
+    const vx = d > 1 ? dx / d * Math.min(sp, d * 3) : 0, vy = d > 1 ? dy / d * Math.min(sp, d * 3) : 0;
+    ufo.vx += (vx - ufo.vx) * Math.min(1, dt * 6);
+    ufo.vy += (vy - ufo.vy) * Math.min(1, dt * 6);
+    ufo.x += ufo.vx * dt;
+    ufo.y += ufo.vy * dt;
+    return d;
+  }
+  function pickTarget() {
+    let best = null, bd = 1e9;
+    for (const c of animals) {
+      if (c.taken || c.x < 10 || c.x > W - 10) continue;
+      const v = c.k.val, d = Math.abs(c.x - ufo.x) + Math.abs(BEAM_Y - ufo.y) * 0.5 - v * 4;
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+  function float(x, y, s, c = "#f0c975", size = 9) {
+    floats.push({ x, y, s, c, size, life: 1.3 });
+  }
+  function burst(x, y, c, n = 14) {
+    for (let i = 0; i < n; i++) parts.push({ x, y, vx: rnd(-40, 40), vy: rnd(-50, 10), life: rnd(0.4, 1), c });
+  }
+  function earn(v, track = true) {
+    S.coins += v;
+    S.earned += v;
+    if (track) rateWin.push([performance.now(), v]);
+  }
+  function update(dt) {
+    t += dt;
+    turbo = Math.max(0, turbo - dt);
+    shieldT = Math.max(0, shieldT - dt);
+    spawnT -= dt;
+    const want = 6;
+    if (spawnT <= 0 && animals.length < want) {
+      spawnAnimal();
+      spawnT = rnd(0.6, 1.6);
+    }
+    for (const c of animals) {
+      if (c.air) continue;
+      if (c.kind === "fish") {
+        c.y = G - 5 + Math.sin(t * 1.8 + c.phase) * 2;
+        c.x += Math.sin(t * 0.6 + c.phase) * dt * 8;
+        c.dir = Math.cos(t * 0.6 + c.phase) > 0 ? 1 : -1;
+        c.x = Math.max(POND_L + 10, Math.min(POND_R - 10, c.x));
+        continue;
+      }
+      c.wait -= dt;
+      const dx = c.home - c.x;
+      if (Math.abs(dx) > 2 && c.wait <= 0) {
+        c.moving = true;
+        c.dir = dx > 0 ? 1 : -1;
+        c.x += c.dir * Math.min(Math.abs(dx), (c.kind === "chicken" || c.kind === "goat" ? 22 : 14) * dt);
+      } else {
+        c.moving = false;
+        if (c.wait <= 0) {
+          c.wait = rnd(1.5, 4);
+          c.home = Math.max(25, Math.min(335, c.x + rnd(-60, 60)));
+        }
+      }
+    }
+    ufo.beam = false;
+    if (ufo.mode === "seek" && storeFull()) {
+      if (ufo.cargo.length) ufo.mode = "return";
+      else {
+        if (ufo.target) ufo.target.taken = false;
+        ufo.target = null;
+        ufo.mode = "rest";
+        if (!fullWarned) {
+          fullWarned = true;
+          toast("Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.");
+        }
+      }
+    }
+    if (ufo.mode === "rest") {
+      moveTo(SHIP.x + 62, SHIP.y + 44 + Math.sin(t * 1.5) * 3, dt);
+      if (Math.random() < dt * 0.8) float(ufo.x + 12, ufo.y - 20, "z", "#c5eac8", 7 + Math.random() * 3);
+      if (!storeFull()) ufo.mode = "seek";
+    } else if (ufo.mode === "seek") {
+      if (!ufo.target || !animals.includes(ufo.target)) ufo.target = pickTarget();
+      const c = ufo.target;
+      if (c) {
+        c.taken = true;
+        const d = moveTo(c.x, BEAM_Y, dt);
+        if (Math.abs(ufo.x - c.x) < 7 && Math.abs(ufo.y - BEAM_Y) < 10 && d < 12) {
+          ufo.mode = "beam";
+          haptic("light");
+        }
+      } else moveTo(180 + Math.sin(t * 0.5) * 60, BEAM_Y - 40, dt);
+    } else if (ufo.mode === "beam") {
+      const c = ufo.target;
+      if (!c || !animals.includes(c)) {
+        ufo.mode = "seek";
+        ufo.target = null;
+      } else {
+        ufo.beam = true;
+        c.air = true;
+        c.moving = false;
+        moveTo(c.x, BEAM_Y, dt);
+        c.y -= dt * beamPower() / c.k.mass * (turbo > 0 ? 1.4 : 1);
+        c.x += (ufo.x - c.x) * dt * 2.5;
+        if (Math.random() < 0.4) burst(c.x, c.y + 5, "#badf9a", 1);
+        if (c.y < ufo.y + 12) {
+          animals.splice(animals.indexOf(c), 1);
+          ufo.cargo.push(c.k);
+          cargoVal += valueOf(c.k);
+          S.dst.steal++;
+          burst(ufo.x, ufo.y, "#bfee9c", 10);
+          {
+            const pot = Math.max(0.01, Math.round(CONFIG.STEAL_GEM_RATE * Math.sqrt(c.k.val * valMul(S.lv.value)) * curMap().mult * 100) / 100);
+            rateWinG.push([performance.now(), pot]);
+            cargoGem += pot;
+            float(ufo.x, ufo.y - 26, "+1 " + c.k.name, "#c4ee9c", 8);
+          }
+          ufo.target = null;
+          ufo.mode = ufo.cargo.length >= capacity() ? "return" : "seek";
+          refreshHUD();
+        }
+      }
+    } else if (ufo.mode === "return") {
+      const d = moveTo(SHIP.x, SHIP.y + 52, dt);
+      if (d < 10) {
+        const n = ufo.cargo.length, v = cargoVal;
+        earn(v);
+        S.stolen += n;
+        ufo.cargo = [];
+        cargoVal = 0;
+        const g = storeFull() ? 0 : Math.min(gemRoom(), Math.round(cargoGem * 100) / 100);
+        cargoGem = 0;
+        if (g >= 0.01) {
+          S.store = Math.round((S.store + g) * 100) / 100;
+          S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
+          float(SHIP.x, SHIP.y + 58, "+" + fmtG(g) + " Ngọc vào tàu mẹ", "#9fe3f5", 10);
+          burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 14);
+        } else if (gemRoom() < 0.01 && !capWarned) {
+          capWarned = true;
+          toast("Hết hạn mức Ngọc hôm nay. Xem quảng cáo bất kỳ để mở thêm!");
+        }
+        burst(SHIP.x, SHIP.y + 30, "#f0c975", 26);
+        float(SHIP.x, SHIP.y + 42, "+" + fmt(v) + " coin", "#f0c975", 12);
+        notify("success");
+        S.deliveries++;
+        if (S.deliveries % CONFIG.CRATE_EVERY === 0 && !S.crate) {
+          S.crate = true;
+          toast("Tàu mẹ thả thùng hàng! Bấm để mở.");
+        }
+        ufo.mode = storeFull() ? "rest" : "seek";
+        if (ufo.mode === "rest" && !fullWarned) {
+          fullWarned = true;
+          toast("Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.");
+        }
+        refreshUI();
+      }
+    }
+    ufo.x = Math.max(22, Math.min(W - 22, ufo.x));
+    ufo.y = Math.max(90, Math.min(G - 60, ufo.y));
+    for (const g of guards) {
+      if (g.type === "drone") {
+        g.x = 180 + Math.sin(t * 0.4 + g.phase) * 140;
+        g.y = G - 200 + Math.sin(t * 1.1 + g.phase) * 25;
+      } else if (g.type === "jeep") {
+        g.x = 180 + Math.sin(t * 0.35 + g.phase) * 150;
+      } else if (g.type === "farmer") {
+        g.x = g.origin + Math.sin(t * 0.3 + g.phase) * 30;
+      }
+      g.shot -= dt;
+      g.charge = g.shot < 0.5 ? 1 : 0;
+      if (g.shot <= 0) {
+        const p = gunPos(g), a = Math.atan2(ufo.y - p.y, ufo.x - p.x) + rnd(-0.12, 0.12), sp = 120;
+        const spread = g.type === "turret" ? [-0.2, 0, 0.2] : [0];
+        for (const o of spread) bullets.push({ x: p.x, y: p.y, vx: Math.cos(a + o) * sp, vy: Math.sin(a + o) * sp, life: 4 });
+        g.shot = rnd(2.2, 4.2);
+      }
+    }
+    bullets = bullets.filter((b) => {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (Math.hypot(b.x - ufo.x, b.y - ufo.y) < 20) {
+        shieldT = 0.35;
+        burst(b.x, b.y, "#a4e5ef", 6);
+        if (Math.random() < 0.5) float(ufo.x + rnd(-16, 16), ufo.y - 30, "MISS", "#a4e5ef", 7);
+        return false;
+      }
+      return b.life > 0 && b.y > -10 && b.y < H && b.x > -10 && b.x < W + 10;
+    });
+    parts = parts.filter((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 40 * dt;
+      p.life -= dt;
+      return p.life > 0;
+    });
+    floats = floats.filter((f) => {
+      f.y -= 22 * dt;
+      f.life -= dt;
+      return f.life > 0;
+    });
+  }
+  function render() {
+    ctx.drawImage(backdrop, 0, 0);
+    for (let i = 0; i < 60; i++) {
+      const x = hash(i * 3) * W, y = hash(i * 3 + 1) * (G - 180);
+      ctx.globalAlpha = 0.25 + hash(i + 9) * 0.5 + Math.sin(t * 0.8 + i) * 0.18;
+      rect(x, y, 1, 1, i % 5 ? "#dbdfd1" : "#a9c1e4");
+    }
+    ctx.globalAlpha = 1;
+    const sy = SHIP.y + Math.sin(t) * 2;
+    glow(SHIP.x, sy, 70, "#85ffdb", 0.12);
+    saucer(SHIP.x, sy, 1.55, 0, ufo.mode === "return");
+    text("TÀU MẸ", SHIP.x, sy + 28, "#c5eac8", 7, true);
+    {
+      const f = 1 - storeLeft() / storeMs();
+      rect(SHIP.x - 26, sy + 32, 52, 5, "#0b1424");
+      rect(SHIP.x - 25, sy + 33, 50 * Math.min(1, f), 3, f >= 1 ? "#ffb18a" : "#9fe3f5");
+      text("◆ " + fmtG(S.store), SHIP.x + 1, sy + 47, "#0b1424", 8, true);
+      text("◆ " + fmtG(S.store), SHIP.x, sy + 46, "#9fe3f5", 8, true);
+      if (f < 1 && gemRoom() < 0.01 && Math.sin(t * 3) > 0) text("HẾT NGỌC HÔM NAY · XEM QC", SHIP.x, sy + 58, "#ffb18a", 7, true);
+      if (f >= 1) {
+        glow(SHIP.x, sy, 60, "#ffb18a", 0.12 + 0.08 * Math.sin(t * 5));
+        if (Math.sin(t * 5) > 0) text("ĐẦY · CHẠM ĐỂ THU", SHIP.x, sy + 58, "#ffb18a", 7, true);
+      }
+    }
+    for (const g of guards) if (g.type !== "drone") drawGuard(g);
+    for (const c of animals) if (!c.air) drawAnimal(c);
+    if (ufo.beam) {
+      const b = G - 4;
+      beamArt(ufo.x, ufo.y, b, (b - ufo.y) * 0.2, 1);
+    }
+    for (const c of animals) if (c.air) drawAnimal(c);
+    for (const g of guards) if (g.type === "drone") drawGuard(g);
+    const sp = Math.hypot(ufo.vx, ufo.vy);
+    if (sp > 80) {
+      for (let i = 1; i < 5; i++) {
+        ctx.globalAlpha = (1 - i / 5) * 0.15;
+        oval(ufo.x - ufo.vx * 0.03 * i, ufo.y - ufo.vy * 0.03 * i, 24 - i * 2, 4, "#97f5d2");
+      }
+      ctx.globalAlpha = 1;
+    }
+    saucer(ufo.x, ufo.y, 1, ufo.vx * 15e-4, ufo.beam);
+    if (capacity() <= 10) {
+      for (let i = 0; i < capacity(); i++) {
+        const filled = i < ufo.cargo.length, x = ufo.x - (capacity() - 1) * 3 + i * 6;
+        rect(x - 2, ufo.y - 28, 4, 4, filled ? "#baffd5" : "#2b4a52");
+      }
+    } else {
+      text(ufo.cargo.length + "/" + capacity(), ufo.x + 1, ufo.y - 24, "#0b1424", 7, true);
+      text(ufo.cargo.length + "/" + capacity(), ufo.x, ufo.y - 25, "#baffd5", 7, true);
+    }
+    if (shieldT > 0) {
+      ctx.globalAlpha = shieldT * 2;
+      for (let a = 0; a < 6.28; a += 0.06) rect(ufo.x + Math.cos(a) * 30, ufo.y - 3 + Math.sin(a) * 21, 1, 1, "#9ee6e4");
+      ctx.globalAlpha = 1;
+    }
+    if (turbo > 0) glow(ufo.x, ufo.y, 34, "#f0c975", 0.18);
+    for (const b of bullets) {
+      glow(b.x, b.y, 8, "#ffaf82", 0.28);
+      rect(b.x - 2, b.y - 1, 4, 3, "#c86a6c");
+      rect(b.x - 1, b.y - 1, 2, 2, "#ffddb0");
+    }
+    for (const p of parts) {
+      ctx.globalAlpha = Math.min(1, p.life * 2);
+      rect(p.x, p.y, 2, 2, p.c);
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.min(1, f.life * 1.5);
+      text(f.s, f.x + 1, f.y + 1, "#0b1424", f.size, true);
+      text(f.s, f.x, f.y, f.c, f.size, true);
+    }
+    ctx.globalAlpha = 1;
+    if (BIOME === 2) {
+      for (let i = 0; i < 50; i++) {
+        const x = (hash(i) * W + t * (9 + hash(i + 3) * 14)) % W, y = (hash(i + 1) * H + t * (6 + hash(i + 4) * 10)) % H;
+        ctx.globalAlpha = 0.3 + hash(i) * 0.4;
+        rect(x, y, i % 5 ? 1 : 2, 1, "#d1e8e2");
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (boosted()) {
+      ctx.globalAlpha = 0.06 + 0.03 * Math.sin(t * 4);
+      rect(0, 0, W, H, "#f0c975");
+      ctx.globalAlpha = 1;
+    }
+  }
+  function toast(s) {
+    const el = $("#toast");
+    el.textContent = s;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function currentRate() {
+    const now = performance.now();
+    rateWin = rateWin.filter((r2) => now - r2[0] < 9e4);
+    if (!rateWin.length) return S.rate || 0;
+    const span = Math.max(2e4, now - rateWin[0][0]);
+    const r = rateWin.reduce((a, b) => a + b[1], 0) / (span / 1e3);
+    return boosted() ? r / 2 : r;
+  }
+  function buildUps() {
+    const box = $("#ups");
+    box.innerHTML = "";
+    for (const k in UPS) {
+      const u = UPS[k], b = document.createElement("button");
+      b.className = "up";
+      b.id = "up-" + k;
+      b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true">'.concat(u.icon, "</svg><b>").concat(u.name, '<i></i></b><span><svg viewBox="0 0 12 12" style="width:13px;height:13px;grid-row:auto" aria-hidden="true"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z" fill="#f0c975"/></svg><span class="c"></span><em></em></span><span class="qc" hidden>XEM QC</span>');
+      b.onclick = () => buy(k);
+      box.appendChild(b);
+    }
+  }
   const needAd = (k) => S.lv[k] % 2 === 1;
   const adsFor = (k) => CONFIG.AD_LEVEL_ADS + Math.floor(S.lv[k] / CONFIG.AD_LEVEL_STEP);
   const adDone = (k) => S.adProg && S.adProg[k] || 0;
@@ -1971,9 +1582,9 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       S.adProg[k] = adDone(k) + 1;
       const need = adsFor(k);
       if (S.adProg[k] < need) {
-        toast2("Đã xem " + S.adProg[k] + "/" + need + " quảng cáo. Xem thêm " + (need - S.adProg[k]) + " để lên " + UPS[k].name + " Lv" + (S.lv[k] + 1) + ".");
-        save2();
-        refreshUI2();
+        toast("Đã xem " + S.adProg[k] + "/" + need + " quảng cáo. Xem thêm " + (need - S.adProg[k]) + " để lên " + UPS[k].name + " Lv" + (S.lv[k] + 1) + ".");
+        save();
+        refreshUI();
         return;
       }
       S.adProg[k] = 0;
@@ -1983,42 +1594,85 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       S.coins -= c;
     }
     S.lv[k] += 1;
-    rollDay2();
+    rollDay();
     S.dst.ups += 1;
     haptic("medium");
-    burst2(ufo.x, ufo.y, "#c4ee9c", 16);
-    float2(ufo.x, ufo.y - 34, UPS[k].name + " Lv" + S.lv[k], "#c4ee9c", 9);
-    save2();
-    refreshUI2();
+    burst(ufo.x, ufo.y, "#c4ee9c", 16);
+    float(ufo.x, ufo.y - 34, UPS[k].name + " Lv" + S.lv[k], "#c4ee9c", 9);
+    save();
+    refreshUI();
+  }
+  function refreshHUD() {
+    $("#coins").textContent = fmt(S.coins);
+    $("#gems").textContent = S.gems < 1e3 ? fmtG(S.gems) : fmt(S.gems);
+    $("#stolen").textContent = fmt(S.stolen);
+    if ($("#shop").classList.contains("open")) refreshShop();
+  }
+  function currentGemRate() {
+    const now = performance.now();
+    rateWinG = rateWinG.filter((r) => now - r[0] < 9e4);
+    if (rateWinG.length < 2) return S.gemRate || 0;
+    const span = Math.max(2e4, now - rateWinG[0][0]);
+    return rateWinG.reduce((a, b) => a + b[1], 0) / (span / 1e3);
+  }
+  function refreshUI() {
+    refreshHUD();
+    S.rate = currentRate();
+    S.gemRate = currentGemRate();
+    $("#rate").textContent = "+" + (S.rate < 10 ? S.rate.toFixed(1) : fmt(S.rate)) + " / giây" + (boosted() ? " · x2" : "");
+    for (const k in UPS) {
+      const b = $("#up-" + k), ad = needAd(k), c = cost(k), poor = !ad && S.coins < c;
+      b.disabled = adBusy || poor;
+      b.classList.toggle("ok", !poor);
+      b.classList.toggle("adlv", ad);
+      b.querySelector(".qc").hidden = !ad;
+      b.querySelector(".qc").textContent = "QC " + adDone(k) + "/" + adsFor(k) + " → Lv" + (S.lv[k] + 1);
+      b.querySelector("i").textContent = "Lv" + S.lv[k];
+      b.querySelector(".c").textContent = ad ? "Miễn phí" : fmt(c);
+      b.querySelector("em").textContent = upEffect(k);
+    }
+    const left = Math.max(0, (S.boostUntil - NOW()) / 1e3);
+    $("#boostTag").hidden = left <= 0;
+    $("#boostTag").textContent = "X2 COIN · " + mmss(left);
+    $("#boostSub").textContent = left > 0 ? "Còn " + mmss(left) : "QC · +3 phút";
+    $("#adBoost").disabled = adBusy || left > CONFIG.BOOST_MAX - CONFIG.BOOST_SECONDS;
+    const sl = Math.max(0, (S.superUntil - NOW()) / 1e3), scd = Math.max(0, CONFIG.SUPER_COOLDOWN - (NOW() - S.superUntil + CONFIG.SUPER_SECONDS * 1e3) / 1e3);
+    $("#superSub").textContent = sl > 0 ? "Còn " + mmss(sl) : scd > 0 ? "Chờ " + mmss(scd) : "QC · 3 phút";
+    $("#adSuper").disabled = adBusy || sl > 0 || scd > 0;
+    $("#crateBtn").hidden = !S.crate;
+    if ($("#wallet").classList.contains("open")) refreshWallet();
+    const cd = Math.max(0, CONFIG.BAG_COOLDOWN - (NOW() - S.bagAt) / 1e3);
+    $("#adBag").disabled = adBusy || cd > 0;
+    $("#bagSub").textContent = cd > 0 ? "Chờ " + mmss(cd) : "QC · +" + fmt(bagReward());
   }
   $("#adBoost").onclick = async () => {
     if (await showAd()) {
       S.boostUntil = Math.max(NOW(), S.boostUntil) + CONFIG.BOOST_SECONDS * 1e3;
       notify("success");
-      toast2("X2 coin đã bật!");
-      save2();
-      refreshUI2();
+      toast("X2 coin đã bật!");
+      save();
+      refreshUI();
     }
   };
   $("#adSuper").onclick = async () => {
     if (await showAd()) {
       S.superUntil = NOW() + CONFIG.SUPER_SECONDS * 1e3;
       notify("success");
-      toast2("Siêu tốc! Bay và hút nhanh gấp đôi trong 3 phút.");
-      save2();
-      refreshUI2();
+      toast("Siêu tốc! Bay và hút nhanh gấp đôi trong 3 phút.");
+      save();
+      refreshUI();
     }
   };
   $("#adBag").onclick = async () => {
     const r = bagReward();
     if (await showAd()) {
-      earn2(r, false);
+      earn(r, false);
       S.bagAt = NOW();
       notify("success");
-      float2(180, 240, "+" + fmt2(r) + " coin", "#f0c975", 14);
-      burst2(180, 240, "#f0c975", 30);
-      save2();
-      refreshUI2();
+      float(180, 240, "+" + fmt(r) + " coin", "#f0c975", 14);
+      burst(180, 240, "#f0c975", 30);
+      save();
+      refreshUI();
     }
   };
   $("#stage").addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", (e) => {
@@ -2026,7 +1680,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const pt = e.touches && e.touches[0] ? e.touches[0] : e;
     const r = canvas.getBoundingClientRect(), sc = Math.max(r.width / W, r.height / H), ox = (r.width - W * sc) / 2, oy = (r.height - H * sc) / 2, x = (pt.clientX - r.left - ox) / sc, y = (pt.clientY - r.top - oy) / sc;
     if (Math.abs(x - SHIP.x) < 52 && Math.abs(y - SHIP.y - 12) < 46) {
-      openShip2();
+      openShip();
       return;
     }
     turbo = 3;
@@ -2036,25 +1690,78 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   $("#crateBtn").onclick = (e) => {
     e.stopPropagation();
     if (!S.crate) return;
-    $("#crAmt").textContent = "+" + fmt2(crateAmt()) + " coin";
-    $("#crAd").textContent = "XEM QC · NHẬN " + fmt2(crateAmt() * 2);
+    $("#crAmt").textContent = "+" + fmt(crateAmt()) + " coin";
+    $("#crAd").textContent = "XEM QC · NHẬN " + fmt(crateAmt() * 2);
     $("#crate").classList.add("open");
   };
-  $("#crTake").onclick = () => closeCrate2(1);
+  function closeCrate(m) {
+    const v = crateAmt() * m;
+    S.crate = false;
+    earn(v, false);
+    float(180, G - 120, "+" + fmt(v) + " coin", "#f0c975", 13);
+    $("#crate").classList.remove("open");
+    save();
+    refreshUI();
+  }
+  $("#crTake").onclick = () => closeCrate(1);
   $("#crAd").onclick = async () => {
     $("#crate").classList.remove("open");
-    closeCrate2(await showAd() ? 2 : 1);
+    closeCrate(await showAd() ? 2 : 1);
   };
   let dyAmt = 0;
-  $("#dyTake").onclick = () => closeDaily2(1);
+  function checkDaily() {
+    const d = today();
+    if (S.lastDay === d) return;
+    const y = new Date(NOW());
+    y.setDate(y.getDate() - 1);
+    const yd = y.getFullYear() + "-" + (y.getMonth() + 1) + "-" + y.getDate();
+    S.streak = S.lastDay === yd ? Math.min(7, S.streak + 1) : 1;
+    S.lastDay = d;
+    dyAmt = Math.round(Math.max(100, (S.rate || 0.5) * 300) * (1 + 0.25 * (S.streak - 1)));
+    $("#dyStreak").textContent = S.streak;
+    $("#dyAmt").textContent = "+" + fmt(dyAmt) + " coin";
+    $("#daily").classList.add("open");
+    save();
+  }
+  function closeDaily(m) {
+    earn(dyAmt * m, false);
+    $("#daily").classList.remove("open");
+    save();
+    refreshUI();
+  }
+  $("#dyTake").onclick = () => closeDaily(1);
   $("#dyAd").onclick = async () => {
     $("#daily").classList.remove("open");
-    closeDaily2(await showAd() ? 2 : 1);
+    closeDaily(await showAd() ? 2 : 1);
   };
-  $("#wdAmt").addEventListener("input", wdCalc2);
+  function refreshWallet() {
+    rollDay();
+    const min = CONFIG.MIN_WITHDRAW_GEMS;
+    $("#walGems").textContent = fmtG(S.gems);
+    $("#walUsd").textContent = "≈ " + toTon(S.gems).toFixed(4) + " TON";
+    $("#walMin").textContent = fmtG(Math.min(S.gems, min)) + " / " + min.toLocaleString("vi-VN");
+    $("#walBar").style.width = Math.min(100, S.gems / min * 100) + "%";
+    const sr = swapRate();
+    $("#swRate").textContent = "1 Ngọc = " + fmt(sr) + " coin";
+    $("#sw50").disabled = S.gems < 1;
+    $("#sw500").disabled = S.gems < 10;
+    $("#swAll").disabled = S.gems < 1;
+    $("#tonAmt").textContent = "Tối thiểu " + min.toLocaleString("vi-VN");
+    $("#wdFeePct").textContent = Math.round(CONFIG.WITHDRAW_FEE * 100) + "%";
+    wdCalc();
+  }
+  function wdCalc() {
+    const min = CONFIG.MIN_WITHDRAW_GEMS, n = Math.floor(Number($("#wdAmt").value) || 0), fee = Math.ceil(n * CONFIG.WITHDRAW_FEE), net = n - fee, ok = n >= min && n <= Math.floor(S.gems);
+    $("#wdFee").textContent = fee.toLocaleString("vi-VN") + " Ngọc";
+    $("#wdNet").textContent = toTon(Math.max(0, net)).toFixed(4) + " TON";
+    $("#tonSend").disabled = !ok;
+    $("#tonSend").textContent = S.gems < min ? "CẦN " + min.toLocaleString("vi-VN") + " NGỌC ĐỂ RÚT" : n < min ? "NHẬP TỐI THIỂU " + min.toLocaleString("vi-VN") + " NGỌC" : n > S.gems ? "VƯỢT SỐ DƯ" : "RÚT " + n.toLocaleString("vi-VN") + " NGỌC → " + toTon(net).toFixed(4) + " TON";
+    return { n, fee, net, ok };
+  }
+  $("#wdAmt").addEventListener("input", wdCalc);
   $("#wdMax").onclick = () => {
     $("#wdAmt").value = Math.floor(S.gems);
-    wdCalc2();
+    wdCalc();
   };
   async function swapGems(n) {
     n = Math.min(Math.floor(n), Math.floor(S.gems));
@@ -2064,22 +1771,22 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       try {
         const j = await api("swap", { amount: n });
         if (!j.ok) {
-          toast2(j.message || "Không đổi được.");
+          toast(j.message || "Không đổi được.");
           return;
         }
-        applySrv2(j);
+        applySrv(j);
       } catch (e) {
-        toast2("Không kết nối được máy chủ.");
+        toast("Không kết nối được máy chủ.");
         return;
       }
     } else S.gems = Math.round((S.gems - n) * 100) / 100;
     S.swapped += n;
-    earn2(c, false);
+    earn(c, false);
     haptic("medium");
-    toast2("Đã đổi " + n + " Ngọc → " + fmt2(c) + " coin");
-    save2();
-    refreshWallet2();
-    refreshUI2();
+    toast("Đã đổi " + n + " Ngọc → " + fmt(c) + " coin");
+    save();
+    refreshWallet();
+    refreshUI();
   }
   $("#sw50").onclick = () => swapGems(1);
   $("#sw500").onclick = () => swapGems(10);
@@ -2087,13 +1794,13 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   $("#gemBtn").onclick = () => {
     if (!$("#tonAddr").value) $("#tonAddr").value = S.tonAddr || "";
     $("#tonErr").textContent = "";
-    refreshWallet2();
+    refreshWallet();
     $("#wallet").classList.add("open");
   };
   $("#walClose").onclick = () => $("#wallet").classList.remove("open");
   const TON_RE = /^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$|^-?[01]:[0-9a-fA-F]{64}$/;
   $("#tonSend").onclick = async () => {
-    const addr = $("#tonAddr").value.trim(), memo = $("#tonMemo").value.trim().slice(0, 120), { n, fee, net, ok } = wdCalc2();
+    const addr = $("#tonAddr").value.trim(), memo = $("#tonMemo").value.trim().slice(0, 120), { n, fee, net, ok } = wdCalc();
     if (!ok) {
       $("#tonErr").textContent = n < CONFIG.MIN_WITHDRAW_GEMS ? "Rút tối thiểu " + CONFIG.MIN_WITHDRAW_GEMS.toLocaleString("vi-VN") + " Ngọc." : "Số Ngọc vượt quá số dư.";
       return;
@@ -2103,7 +1810,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       return;
     }
     S.tonAddr = addr;
-    save2();
+    save();
     if (!API()) {
       $("#tonErr").textContent = inTG ? "Chưa kết nối máy chủ rút thưởng. Ngọc của bạn vẫn giữ nguyên." : "Hãy mở game trong Telegram để rút.";
       return;
@@ -2112,12 +1819,12 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     try {
       const j = await api("withdraw", { address: addr, memo, gems: n });
       if (j.ok) {
-        applySrv2(j);
+        applySrv(j);
         $("#wdAmt").value = "";
         $("#tonMemo").value = "";
-        refreshWallet2();
+        refreshWallet();
         notify("success");
-        toast2("Đã gửi yêu cầu rút " + toTon(net).toFixed(4) + " TON (phí " + fee.toLocaleString("vi-VN") + " Ngọc).");
+        toast("Đã gửi yêu cầu rút " + toTon(net).toFixed(4) + " TON (phí " + fee.toLocaleString("vi-VN") + " Ngọc).");
       } else $("#tonErr").textContent = j.message || "Máy chủ từ chối yêu cầu rút.";
     } catch (e) {
       $("#tonErr").textContent = "Không kết nối được máy chủ rút thưởng.";
@@ -2130,31 +1837,211 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
     return h ? h + " giờ" + (m ? " " + m + " phút" : "") : m + " phút";
   };
-  $("#offTake").onclick = () => closeOff2(1);
+  function offerOffline(sec) {
+    if (sec < 60 || !S.rate && !S.gemRate) return;
+    const storeSec = Math.max(0, (storeMs() - (NOW() - sec * 1e3 - S.harvestAt)) / 1e3), s = Math.min(sec, CONFIG.OFFLINE_CAP, storeSec), amt = Math.floor(s * S.rate * CONFIG.OFFLINE_RATE);
+    pendingGem = Math.floor(s * (S.gemRate || 0) * CONFIG.OFFLINE_RATE * 100) / 100;
+    if (amt < 1 && pendingGem < 0.01) return;
+    pendingOff = amt;
+    $("#offTitle").textContent = "UFO đào AFK " + dur(s) + "!";
+    $("#offCopy").textContent = "Trong lúc bạn offline, UFO vẫn tự trộm thú" + (sec > CONFIG.OFFLINE_CAP ? " (tối đa " + dur(CONFIG.OFFLINE_CAP) + ")" : "") + ".";
+    const room = gemRoom(), g = Math.min(room, pendingGem);
+    $("#offAmount").innerHTML = "";
+    const c = document.createElement("div");
+    c.textContent = "+" + fmt(amt) + " coin";
+    const gd = document.createElement("div");
+    gd.style.cssText = "color:#9fe3f5;font-size:24px";
+    gd.textContent = "+" + fmtG(g) + " Ngọc vào tàu mẹ";
+    $("#offAmount").append(c, gd);
+    {
+      const n = document.createElement("div");
+      n.style.cssText = "font-size:12px;color:#b8cbbd;font-weight:500;margin-top:4px";
+      n.textContent = pendingGem > room + 0.01 ? "Đã chạm hạn mức Ngọc hôm nay. Xem quảng cáo để mở thêm." : storeSec < Math.min(sec, CONFIG.OFFLINE_CAP) ? "Tàu mẹ đầy giữa chừng nên UFO đã nghỉ. Nhớ thu hoạch thường xuyên!" : "Chạm vào tàu mẹ để thu hoạch Ngọc về ví.";
+      $("#offAmount").append(n);
+    }
+    $("#offAd").textContent = "XEM QC · NHẬN X3 COIN";
+    $("#offline").classList.add("open");
+  }
+  function closeOff(mult) {
+    earn(pendingOff * mult, false);
+    const g = Math.min(gemRoom(), pendingGem);
+    if (g >= 0.01) {
+      S.store = Math.round((S.store + g) * 100) / 100;
+      S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
+    }
+    pendingOff = 0;
+    pendingGem = 0;
+    $("#offline").classList.remove("open");
+    save();
+    refreshUI();
+    setTimeout(checkDaily, 400);
+  }
+  $("#offTake").onclick = () => closeOff(1);
   $("#offAd").onclick = async () => {
     $("#offline").classList.remove("open");
     const ok = await showAd();
-    closeOff2(ok ? 3 : 1);
+    closeOff(ok ? 3 : 1);
   };
   let hiddenAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       hiddenAt = NOW();
-      save2(true);
+      save(true);
     } else {
       last = performance.now();
-      if (hiddenAt && !pendingOff) offerOffline2((NOW() - hiddenAt) / 1e3);
+      if (hiddenAt && !pendingOff) offerOffline((NOW() - hiddenAt) / 1e3);
       hiddenAt = 0;
     }
   });
-  window.addEventListener("pagehide", () => save2(true));
+  window.addEventListener("pagehide", () => save(true));
+  function updateMapBtn() {
+    const m = curMap();
+    $("#mapName").textContent = m.name;
+    $("#mapLabel").innerHTML = "";
+    const a = document.createElement("span");
+    a.textContent = m.name;
+    const e = document.createElement("em");
+    e.textContent = "x" + m.mult;
+    $("#mapLabel").append(a, e);
+  }
   let thumbsDone = false;
-  $("#mapBtn").onclick = openShop2;
+  function buildShop() {
+    const list = $("#maplist");
+    list.innerHTML = "";
+    for (const m of MAPS) {
+      const card = document.createElement("div");
+      card.className = "mcard";
+      card.id = "map-" + m.id;
+      const cv = document.createElement("canvas");
+      cv.width = 92;
+      cv.height = 62;
+      card.appendChild(cv);
+      const h = document.createElement("h3");
+      h.textContent = m.name;
+      const sp = document.createElement("div");
+      sp.className = "sp";
+      sp.textContent = m.species.map((id) => KIND[id].name).join(" · ");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const mult = document.createElement("span");
+      mult.className = "mult";
+      mult.textContent = "Ngọc x" + m.mult;
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      const b = document.createElement("button");
+      b.className = "main";
+      b.onclick = () => mapAction(m);
+      acts.append(b);
+      meta.append(mult, acts);
+      card.append(h, sp, meta);
+      list.appendChild(card);
+    }
+  }
+  function drawThumbs() {
+    if (thumbsDone) return;
+    thumbsDone = true;
+    MAPS.forEach((m, i) => setTimeout(() => {
+      const big = paintScene(m, 400), c = $("#map-" + m.id + " canvas").getContext("2d");
+      c.imageSmoothingEnabled = false;
+      c.drawImage(big, 40, 400 - 64 - 150, 276, 186, 0, 0, 92, 62);
+      const sv = { ctx, P, BIOME };
+      ctx = c;
+      P = PALS[m.pal];
+      BIOME = m.biome;
+      ctx.save();
+      ctx.translate(46, 40);
+      ctx.scale(0.42, 0.42);
+      const k = KIND[m.species[0]];
+      drawAnimal({ kind: k.id, k, x: 0, y: 0, dir: 1, phase: 0, air: false, moving: false });
+      ctx.restore();
+      ctx = sv.ctx;
+      P = sv.P;
+      BIOME = sv.BIOME;
+    }, i * 30));
+  }
+  function refreshShop() {
+    $("#shopCoins").textContent = fmt(S.coins) + " coin";
+    for (const m of MAPS) {
+      const card = $("#map-" + m.id), b = card.querySelector(".main"), own = S.maps.includes(m.id), here = S.map === m.id;
+      card.classList.toggle("here", here);
+      b.className = here ? "cur" : own ? "go" : "buy";
+      b.textContent = here ? "ĐANG Ở" : own ? "ĐẾN MAP" : fmt(m.price) + " coin";
+      b.disabled = here || !own && S.coins < m.price;
+      b.classList.add("main");
+    }
+  }
+  function openShop() {
+    $("#shop").classList.add("open");
+    refreshShop();
+    drawThumbs();
+    const cur = $("#map-" + S.map);
+    cur == null ? void 0 : cur.scrollIntoView({ block: "nearest" });
+  }
+  function mapAction(m) {
+    if (S.map === m.id) return;
+    if (!S.maps.includes(m.id)) {
+      if (S.coins < m.price) return;
+      S.coins -= m.price;
+      S.maps.push(m.id);
+      notify("success");
+      toast("Đã mua " + m.name + "!");
+    }
+    goMap(m.id);
+  }
+  function enterMap() {
+    const m = curMap();
+    animals = [];
+    bullets = [];
+    ufo.target = null;
+    if (ufo.mode === "beam") ufo.mode = "seek";
+    buildBackdrop();
+    setupGuards();
+    for (let i = 0; i < 5; i++) spawnAnimal(true);
+    rateWin = [];
+    updateMapBtn();
+    save();
+    refreshUI();
+    haptic("medium");
+    float(180, G - 170, m.name, "#c4ee9c", 11);
+  }
+  function goMap(id) {
+    S.map = id;
+    interstitial();
+    const m = curMap();
+    animals = [];
+    bullets = [];
+    ufo.target = null;
+    if (ufo.mode === "beam") ufo.mode = "seek";
+    buildBackdrop();
+    setupGuards();
+    for (let i = 0; i < 5; i++) spawnAnimal(true);
+    rateWin = [];
+    updateMapBtn();
+    save();
+    refreshUI();
+    $("#shop").classList.remove("open");
+    haptic("medium");
+    float(180, G - 170, m.name, "#c4ee9c", 11);
+  }
+  $("#mapBtn").onclick = openShop;
   $("#shopClose").onclick = () => $("#shop").classList.remove("open");
   $("#shop").addEventListener("click", (e) => {
     if (e.target.id === "shop") $("#shop").classList.remove("open");
   });
-  buildShop2();
+  buildShop();
+  function refreshShip() {
+    const left = storeLeft(), f = 1 - left / storeMs(), pct = Math.min(100, f * 100);
+    if ($("#ship").classList.contains("open")) {
+      $("#shipStore").textContent = fmtG(S.store);
+      $("#shipCap").textContent = dur(storeMin(S.lv.cargo) * 60);
+      $("#shipBar").style.width = pct + "%";
+      $("#shipLeftL").textContent = left <= 0 ? "Trạng thái" : "Đầy sau";
+      $("#shipLeft").textContent = left <= 0 ? "ĐẦY · UFO đang nghỉ" : dur(left / 1e3);
+      $("#harvest").disabled = S.store < 0.01 && left > 0;
+      const room = gemRoom();
+      $("#shipQuotaNote").hidden = room >= 0.01;
+    }
+  }
   let harvesting = false;
   async function harvest() {
     let g = S.store;
@@ -2165,7 +2052,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     harvesting = false;
     $("#harvest").disabled = false;
     if (!seen) {
-      toast2("Xem hết quảng cáo để thu hoạch nhé.");
+      toast("Xem hết quảng cáo để thu hoạch nhé.");
       return;
     }
     g = S.store;
@@ -2175,13 +2062,13 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       try {
         const j = await api("harvest", { amount: g });
         if (!j.ok) {
-          toast2(j.message || "Không thu hoạch được, thử lại sau.");
+          toast(j.message || "Không thu hoạch được, thử lại sau.");
           return;
         }
-        applySrv2(j);
+        applySrv(j);
         g = j.credited;
       } catch (e) {
-        toast2("Không kết nối được máy chủ, thử lại sau.");
+        toast("Không kết nối được máy chủ, thử lại sau.");
         return;
       } finally {
         harvesting = false;
@@ -2194,16 +2081,21 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     fullWarned = false;
     notify("success");
     haptic("heavy");
-    burst2(SHIP.x, SHIP.y + 20, "#9fe3f5", 40);
-    float2(SHIP.x, SHIP.y + 50, "+" + fmtG(g) + " Ngọc vào ví", "#9fe3f5", 12);
-    toast2(g >= 0.01 ? "Đã thu hoạch " + fmtG(g) + " Ngọc vào ví! UFO tiếp tục làm việc." : "Đã dọn kho. UFO tiếp tục làm việc.");
+    burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 40);
+    float(SHIP.x, SHIP.y + 50, "+" + fmtG(g) + " Ngọc vào ví", "#9fe3f5", 12);
+    toast(g >= 0.01 ? "Đã thu hoạch " + fmtG(g) + " Ngọc vào ví! UFO tiếp tục làm việc." : "Đã dọn kho. UFO tiếp tục làm việc.");
     if (ufo.mode === "rest") ufo.mode = "seek";
-    save2(true);
-    refreshShip2();
-    refreshUI2();
+    save(true);
+    refreshShip();
+    refreshUI();
     $("#ship").classList.remove("open");
   }
-  $("#shipA11y").onclick = () => openShip2();
+  $("#shipA11y").onclick = () => openShip();
+  function openShip() {
+    $("#ship").classList.add("open");
+    refreshShip();
+    haptic("light");
+  }
   $("#shipClose").onclick = () => $("#ship").classList.remove("open");
   $("#harvest").onclick = harvest;
   const taskReward = (sec) => Math.max(50, Math.round((S.rate || 0.3) * sec));
@@ -2222,23 +2114,184 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   for (const n of [100, 1e3, 5e3, 2e4, 1e5]) ACH.push({ id: "a_st_" + n, chain: "st", name: "Tổng trộm " + n.toLocaleString("vi-VN") + " con", val: () => S.stolen, goal: n, sec: Math.round(Math.sqrt(n) * 60) });
   const REF = [[1, 10], [3, 20], [10, 70], [25, 150], [50, 250]].map(([n, g]) => ({ id: "r_" + n, chain: "ref", name: "Mời " + n + " bạn vào chơi", val: () => S.invites, goal: n, gem: g }));
   let taskTab = "daily";
+  function visible(list) {
+    const seen = /* @__PURE__ */ new Set(), out = [];
+    for (const t2 of list) {
+      if (S.claimA[t2.id]) continue;
+      if (seen.has(t2.chain)) continue;
+      seen.add(t2.chain);
+      out.push(t2);
+    }
+    return out;
+  }
+  function taskState(t2, daily) {
+    const v = daily ? S.dst[t2.stat] : t2.val(), done = daily ? S.claimD[t2.id] : S.claimA[t2.id];
+    return { v: Math.min(v, t2.goal), ok: v >= t2.goal, done };
+  }
+  function claimable() {
+    rollDay();
+    let n = 0;
+    for (const t2 of DAILY) {
+      const st = taskState(t2, true);
+      if (st.ok && !st.done) n++;
+    }
+    for (const t2 of visible(ACH.concat(REF))) {
+      if (taskState(t2, false).ok) n++;
+    }
+    return n;
+  }
+  function refLink() {
+    var _a2, _b2;
+    const uid = ((_b2 = (_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user) == null ? void 0 : _b2.id) || "web", b = CONFIG.BOT_USERNAME;
+    if (!b) return "";
+    return CONFIG.APP_SHORT_NAME ? "https://t.me/".concat(b, "/").concat(CONFIG.APP_SHORT_NAME, "?startapp=ref_").concat(uid) : "https://t.me/".concat(b, "?startapp=ref_").concat(uid);
+  }
+  function shareGame() {
+    var _a2;
+    const link = refLink();
+    if (!link) {
+      toast("Chưa cấu hình BOT_USERNAME để tạo link mời.");
+      return;
+    }
+    const text2 = "Lái UFO trộm bò, hút thú nhận Ngọc đổi ra TON! Vào chơi cùng mình:";
+    const url = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text2);
+    try {
+      if (tg == null ? void 0 : tg.openTelegramLink) tg.openTelegramLink(url);
+      else {
+        (_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText(link);
+        toast("Đã sao chép link mời.");
+      }
+    } catch (e) {
+      toast("Không mở được Telegram.");
+    }
+    rollDay();
+    S.dst.share++;
+    save();
+    renderTasks();
+  }
+  function taskRow(t2, daily) {
+    const st = taskState(t2, daily), row = document.createElement("div");
+    row.className = "task";
+    const h = document.createElement("h4");
+    h.textContent = t2.name;
+    const pg = document.createElement("div");
+    pg.className = "pg";
+    const i = document.createElement("i");
+    i.style.width = st.v / t2.goal * 100 + "%";
+    pg.appendChild(i);
+    const sm = document.createElement("small");
+    sm.textContent = st.v.toLocaleString("vi-VN") + " / " + t2.goal.toLocaleString("vi-VN") + "  ·  ";
+    const rw = document.createElement("span");
+    rw.className = "rw";
+    if (t2.gem) {
+      rw.style.color = "#9fe3f5";
+      rw.textContent = "+" + t2.gem + " Ngọc";
+    } else rw.textContent = "+" + fmt(taskReward(t2.sec)) + " coin";
+    sm.appendChild(rw);
+    const b = document.createElement("button");
+    if (st.done) {
+      b.className = "done";
+      b.textContent = "ĐÃ NHẬN";
+      b.disabled = true;
+    } else if (st.ok) {
+      b.className = "claim";
+      b.textContent = "NHẬN";
+      b.onclick = () => claimTask(t2, daily);
+    } else if (t2.go === "ad") {
+      b.className = "go";
+      b.textContent = "XEM QC";
+      b.onclick = async () => {
+        await showAd();
+        renderTasks();
+      };
+    } else if (t2.go === "share") {
+      b.className = "go";
+      b.textContent = "CHIA SẺ";
+      b.onclick = shareGame;
+    } else {
+      b.className = "done";
+      b.textContent = "CHƯA ĐỦ";
+      b.disabled = true;
+    }
+    row.append(b, h, pg, sm);
+    return row;
+  }
   async function claimRef(t2) {
     try {
       const j = await api("claimref", { milestone: t2.goal });
       if (!j.ok) {
-        toast2(j.message || "Chưa đủ điều kiện.");
+        toast(j.message || "Chưa đủ điều kiện.");
         return;
       }
-      applySrv2(j);
+      applySrv(j);
       S.claimA[t2.id] = true;
       notify("success");
-      toast2("Hoàn thành: " + t2.name + " · +" + t2.gem + " Ngọc");
-      save2();
-      renderTasks2();
-      refreshUI2();
+      toast("Hoàn thành: " + t2.name + " · +" + t2.gem + " Ngọc");
+      save();
+      renderTasks();
+      refreshUI();
     } catch (e) {
-      toast2("Không kết nối được máy chủ.");
+      toast("Không kết nối được máy chủ.");
     }
+  }
+  function claimTask(t2, daily) {
+    const st = taskState(t2, daily);
+    if (!st.ok || st.done) return;
+    if (t2.gem && API()) {
+      claimRef(t2);
+      return;
+    }
+    (daily ? S.claimD : S.claimA)[t2.id] = true;
+    if (t2.gem) {
+      S.gems = Math.round((S.gems + t2.gem) * 100) / 100;
+      S.gemsTotal += t2.gem;
+      toast("Hoàn thành: " + t2.name + " · +" + t2.gem + " Ngọc");
+    } else {
+      const r = taskReward(t2.sec);
+      earn(r, false);
+      toast("Hoàn thành: " + t2.name + " · +" + fmt(r) + " coin");
+    }
+    notify("success");
+    save();
+    renderTasks();
+    refreshUI();
+  }
+  function renderTasks() {
+    rollDay();
+    $("#taskCoins").textContent = fmt(S.coins) + " coin";
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === taskTab));
+    const L = $("#taskList");
+    L.innerHTML = "";
+    if (taskTab === "daily") DAILY.forEach((t2) => L.appendChild(taskRow(t2, true)));
+    else if (taskTab === "ach") {
+      const v = visible(ACH);
+      v.forEach((t2) => L.appendChild(taskRow(t2, false)));
+      if (!v.length) {
+        const p = document.createElement("p");
+        p.textContent = "Bạn đã hoàn thành tất cả thành tựu!";
+        L.appendChild(p);
+      }
+    } else {
+      const box = document.createElement("div");
+      box.className = "invite";
+      const link = refLink();
+      box.innerHTML = 'Mời bạn bè qua Telegram để nhận <b style="color:#9fe3f5">Ngọc</b> (rút ra TON được)! Mỗi bạn được tính khi đã chơi và xem đủ ' + CONFIG.REF_QUALIFY_ADS + " quảng cáo. Bạn của bạn nhận <b>+" + CONFIG.REF_WELCOME_COINS + " coin</b> quà chào mừng.";
+      const sh = document.createElement("button");
+      sh.className = "btn pri";
+      sh.style.cssText = "width:100%;margin-top:10px";
+      sh.textContent = link ? "MỜI BẠN BÈ" : "CHƯA CẤU HÌNH BOT";
+      sh.disabled = !link;
+      sh.onclick = shareGame;
+      box.appendChild(sh);
+      L.appendChild(box);
+      visible(REF).forEach((t2) => L.appendChild(taskRow(t2, false)));
+    }
+    updateBadge();
+  }
+  function updateBadge() {
+    const n = claimable();
+    $("#taskBadge").hidden = n < 1;
+    $("#taskBadge").textContent = n;
   }
   async function syncInvites() {
     if (API()) return syncState();
@@ -2246,72 +2299,89 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   $("#taskBtn").onclick = (e) => {
     e.stopPropagation();
     syncInvites().then(() => {
-      if ($("#tasks").classList.contains("open")) renderTasks2();
+      if ($("#tasks").classList.contains("open")) renderTasks();
     });
-    renderTasks2();
+    renderTasks();
     $("#tasks").classList.add("open");
   };
   $("#taskClose").onclick = () => $("#tasks").classList.remove("open");
   document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
     taskTab = b.dataset.tab;
-    renderTasks2();
+    renderTasks();
   });
+  function refWelcome() {
+    var _a2, _b2, _c2;
+    const sp = ((_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.start_param) || "";
+    if (S.refBonus || !sp.startsWith("ref_")) return;
+    if (sp === "ref_" + ((_c2 = (_b2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _b2.user) == null ? void 0 : _c2.id)) return;
+    S.refBonus = true;
+    earn(CONFIG.REF_WELCOME_COINS, false);
+    toast("Quà chào mừng từ bạn bè: +" + CONFIG.REF_WELCOME_COINS + " coin!");
+    save();
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1e3 || 0.016);
+    last = now;
+    if (!paused) update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
   let uiTick = 0;
   setInterval(() => {
-    refreshUI2();
-    updateBadge2();
-    refreshShip2();
+    refreshUI();
+    updateBadge();
+    refreshShip();
     if (uiTick % 60 === 59) syncState();
-    if (++uiTick % 5 === 0) save2();
+    if (++uiTick % 5 === 0) save();
   }, 1e3);
   window.addEventListener("error", (e) => {
     try {
-      toast2("Lỗi: " + String(e.message || e).slice(0, 80));
+      toast("Lỗi: " + String(e.message || e).slice(0, 80));
     } catch (_) {
     }
   });
   window.addEventListener("unhandledrejection", (e) => {
     try {
-      toast2("Lỗi: " + String(e.reason && e.reason.message || e.reason).slice(0, 80));
+      toast("Lỗi: " + String(e.reason && e.reason.message || e.reason).slice(0, 80));
     } catch (_) {
     }
   });
-  buildUps2();
-  fitStage2();
+  buildUps();
+  fitStage();
   if (window.ResizeObserver) {
-    const stageRO = new ResizeObserver(() => fitStage2());
+    const stageRO = new ResizeObserver(() => fitStage());
     stageRO.observe($("#stage"));
   } else {
-    addEventListener("resize", fitStage2);
-    setTimeout(fitStage2, 300);
+    addEventListener("resize", fitStage);
+    setTimeout(fitStage, 300);
   }
   try {
-    (_i = tg == null ? void 0 : tg.onEvent) == null ? void 0 : _i.call(tg, "viewportChanged", fitStage2);
+    (_i = tg == null ? void 0 : tg.onEvent) == null ? void 0 : _i.call(tg, "viewportChanged", fitStage);
   } catch (e) {
   }
-  load2((s) => {
+  load((s) => {
     var _a2, _b2;
     if (s) {
       const away = (NOW() - s.savedAt) / 1e3;
       S = s;
-      offerOffline2(away);
+      offerOffline(away);
     }
-    buildBackdrop2();
-    setupGuards2();
-    for (let i = 0; i < 5; i++) spawnAnimal2(true);
-    updateMapBtn2();
-    rollDay2();
-    refWelcome2();
+    buildBackdrop();
+    setupGuards();
+    for (let i = 0; i < 5; i++) spawnAnimal(true);
+    updateMapBtn();
+    rollDay();
+    refWelcome();
     syncState();
-    askPm2();
-    if (!pendingOff) checkDaily2();
+    askPm();
+    if (!pendingOff) checkDaily();
     const name = (_b2 = (_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user) == null ? void 0 : _b2.first_name;
-    toast2(name ? "Chào ".concat(name, "! UFO đã sẵn sàng.") : "UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!");
-    refreshUI2();
-    requestAnimationFrame(frame2);
+    toast(name ? "Chào ".concat(name, "! UFO đã sẵn sàng.") : "UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!");
+    refreshUI();
+    requestAnimationFrame(frame);
   });
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
-}
+})();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 20:42</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 20:47</div></body>
 </html>
