@@ -5,7 +5,8 @@
 //   KV binding  DB
 //   Secret ADSGRAM_KEY  chuỗi tự đặt, gắn vào Reward URL của AdsGram
 //   Secret ADMIN_KEY    chuỗi tự đặt, để vào trang quản trị
-//   (BOT_TOKEN không bắt buộc: initData được kiểm bằng chữ ký công khai của Telegram)
+//   Secret BOT_TOKEN    token của @UfoTromBoBot — cần cho chatbot (chào mừng /start + nhắc nhở mỗi ngày)
+//   Cron Trigger "*/5 12 * * *" — gửi nhắc nhở lúc 19:00–19:55 giờ VN (chia 12 đợt để không quá giới hạn Telegram)
 
 const CFG = {
   ALLOWED_ORIGIN: 'https://loankoko9988-pixel.github.io',
@@ -21,6 +22,9 @@ const CFG = {
   REF_REWARDS: { 1: 10, 3: 20, 10: 70, 25: 150, 50: 250 },
   INITDATA_MAX_AGE: 86400,
   KV_INCLUDED_BYTES: 1e9,
+  GAME_LINK: 'https://t.me/UfoTromBoBot/play',
+  BANNER: 'https://loankoko9988-pixel.github.io/ufo-trom-bo/app-cover.png',
+  REMIND_SHARDS: 12,
   CF_METRICS: 'https://dash.cloudflare.com/53405735fa34634f1995ddcbb5f27a56/workers/services/view/ufo-trom-bo/production/metrics',
 };
 
@@ -59,12 +63,30 @@ export default {
         return json({ ok: true });
       }
 
+      if (url.pathname === '/tg' && req.method === 'POST') {
+        if (!env.BOT_TOKEN || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== await hookSecret(env.BOT_TOKEN)) return new Response('no', { status: 403 });
+        const up = await req.json().catch(() => ({}));
+        await onUpdate(env, up).catch(() => {});
+        return new Response('ok');
+      }
+
       if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
         if (!env.ADMIN_KEY || url.searchParams.get('key') !== env.ADMIN_KEY) return new Response('Sai khoá quản trị.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         if (url.pathname === '/admin' || url.pathname === '/admin/') {
           return new Response(adminPage(await collectStats(env)), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
         }
         if (url.pathname === '/admin/stats') return json(await collectStats(env));
+        if (url.pathname === '/admin/setup-bot') {
+          if (!env.BOT_TOKEN) return json({ ok: false, message: 'Chưa có BOT_TOKEN trong Cloudflare.' });
+          const hook = await tgApi(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: ['message', 'my_chat_member'], drop_pending_updates: true });
+          const cmds = await tgApi(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Mở UFO Trộm Bò' }, { command: 'stop', description: 'Tắt nhắc nhở hằng ngày' }] });
+          return json({ ok: hook.ok && cmds.ok, webhook: hook, commands: cmds });
+        }
+        if (url.pathname === '/admin/test-remind') {
+          const uid = (url.searchParams.get('uid') || '').replace(/\D/g, '');
+          if (!uid) return json({ ok: false, message: 'Thiếu uid' }, 400);
+          return json(await sendReminder(env, uid, (await env.DB.getWithMetadata('c:' + uid)).metadata || {}));
+        }
         if (url.pathname === '/admin/withdrawals') {
           const list = await listAll(env, 'w:');
           const items = [];
@@ -107,8 +129,14 @@ export default {
           }
           const nm = tg.user.username || tg.user.first_name || '';
           if (u.name !== nm) { u.name = nm; dirty = true; }
+          if (tg.user.allows_write_to_pm && !u.pm) { u.pm = 1; dirty = true; await saveChat(env, uid, tg.user.first_name || nm, true); }
           if (dirty) await putUser(env, uid, u);
           return json(state());
+        }
+        case '/api/subscribe': {
+          if (!u.pm) { u.pm = 1; await putUser(env, uid, u); }
+          await saveChat(env, uid, tg.user.first_name || tg.user.username || '', true);
+          return json({ ok: true });
         }
         case '/api/harvest': {
           const want = Math.max(0, Number(body.amount) || 0);
@@ -152,7 +180,86 @@ export default {
       return json({ ok: false, message: 'Lỗi máy chủ.' }, 500);
     }
   },
+  async scheduled(event, env, ctx) {
+    const shard = Math.floor(new Date(event.scheduledTime).getUTCMinutes() / 5) % CFG.REMIND_SHARDS;
+    ctx.waitUntil(runReminders(env, shard));
+  },
 };
+
+// ===== CHATBOT TELEGRAM =====
+async function hookSecret(token) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ufo-hook:' + token));
+  return [...new Uint8Array(h)].slice(0, 24).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function tgApi(env, method, body) {
+  const r = await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/' + method, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({ ok: false, description: 'HTTP ' + r.status }));
+}
+async function saveChat(env, id, name, on) {
+  const old = await env.DB.getWithMetadata('c:' + id);
+  const m = old.metadata || {};
+  if (old.value && m.on === (on ? 1 : 0) && m.n === name) return;
+  await env.DB.put('c:' + id, '1', { metadata: { n: String(name || '').slice(0, 40), on: on ? 1 : 0, s: m.s || Date.now() } });
+}
+const playKb = (uid) => ({ inline_keyboard: [
+  [{ text: '🛸 Chơi ngay', url: CFG.GAME_LINK }],
+  [{ text: '👥 Mời bạn bè nhận Ngọc', url: 'https://t.me/share/url?url=' + encodeURIComponent(CFG.GAME_LINK + '?startapp=ref_' + uid) + '&text=' + encodeURIComponent('Lái UFO trộm bò, hút thú nhận Ngọc đổi TON. Vào chơi cùng mình nhé! 🛸🐄') }],
+] });
+async function onUpdate(env, up) {
+  if (up.my_chat_member) {
+    const c = up.my_chat_member, st = c.new_chat_member && c.new_chat_member.status;
+    if (c.chat && c.chat.type === 'private') await saveChat(env, c.chat.id, c.from && c.from.first_name, st === 'member');
+    return;
+  }
+  const m = up.message; if (!m || !m.chat || m.chat.type !== 'private') return;
+  const id = m.chat.id, name = (m.from && m.from.first_name) || '', text = (m.text || '').trim();
+  if (text.startsWith('/stop')) {
+    await saveChat(env, id, name, false);
+    await tgApi(env, 'sendMessage', { chat_id: id, text: 'Đã tắt nhắc nhở hằng ngày. Gõ /start để bật lại bất cứ lúc nào. 👋' });
+    return;
+  }
+  await saveChat(env, id, name, true);
+  const cap = '🛸 <b>Chào ' + esc(name || 'bạn') + '! Chào mừng tới UFO Trộm Bò</b>\n\n' +
+    'Lái UFO bay khắp nông trại, tự động hút gà, heo, bò… mang về tàu mẹ để kiếm <b>coin</b> và <b>💎 Ngọc</b>.\n\n' +
+    '✨ <b>Cách chơi</b>\n' +
+    '• UFO tự trộm thú, không cần điều khiển\n' +
+    '• Vào tàu mẹ bấm <b>Thu hoạch</b> để chuyển Ngọc vào ví\n' +
+    '• Nâng cấp UFO, mở 11 bản đồ với thú giá trị hơn\n' +
+    '• UFO vẫn đào khi bạn offline\n' +
+    '• Mời bạn bè nhận thêm tới 250 Ngọc\n\n' +
+    '💎 <b>10.000 Ngọc = 1 TON</b>, rút về ví TON ngay trong game.\n\n' +
+    '🔔 Mỗi tối mình sẽ nhắn nhắc bạn vào thu hoạch. Gõ /stop nếu muốn tắt.';
+  const r = await tgApi(env, 'sendPhoto', { chat_id: id, photo: CFG.BANNER, caption: cap, parse_mode: 'HTML', reply_markup: playKb(id) });
+  if (!r.ok) await tgApi(env, 'sendMessage', { chat_id: id, text: cap, parse_mode: 'HTML', reply_markup: playKb(id) });
+}
+const REMINDERS = [
+  n => '🛸 ' + n + ' ơi, tàu mẹ đang chất đầy Ngọc! Vào <b>Thu hoạch</b> ngay kẻo kho đầy, UFO phải nghỉ trộm thú đó.',
+  n => '🎯 Nhiệm vụ hôm nay đã làm mới, ' + n + '! Trộm thú, nâng cấp, xem quảng cáo để nhận thêm thưởng.',
+  n => '🌙 Trong lúc bạn vắng mặt, UFO vẫn đào coin. Vào nhận coin AFK và xem quảng cáo để <b>nhân x3</b> nhé ' + n + '!',
+  n => '👥 ' + n + ' ơi, mời bạn bè cùng chơi để nhận tới <b>250 💎 Ngọc</b> theo các mốc mời bạn!',
+  n => '💎 10.000 Ngọc = 1 TON. Mỗi lần thu hoạch là gần thêm một bước tới lần rút đầu tiên, ' + n + '!',
+  n => '🚀 Bản đồ mới đang chờ ' + n + ': thú giá trị cao hơn, Ngọc nhiều hơn. Vào Shop xem ngay!',
+  n => '⚡ Nâng cấp Động cơ và Tia hút để UFO hút nhanh hơn. Hôm nay bạn đã nâng cấp chưa, ' + n + '?',
+];
+async function sendReminder(env, id, meta) {
+  const day = Math.floor((Date.now() + 7 * 3600e3) / 86400e3);
+  const n = esc((meta && meta.n) || 'bạn');
+  return tgApi(env, 'sendMessage', { chat_id: id, text: REMINDERS[day % REMINDERS.length](n), parse_mode: 'HTML', reply_markup: playKb(id) });
+}
+async function runReminders(env, shard) {
+  if (!env.BOT_TOKEN) return;
+  const ids = (await listAll(env, 'c:')).filter(k => k.metadata && k.metadata.on === 1 && Number(k.name.slice(2)) % CFG.REMIND_SHARDS === shard);
+  for (let i = 0; i < ids.length; i += 25) {
+    const batch = ids.slice(i, i + 25);
+    await Promise.all(batch.map(async k => {
+      const id = k.name.slice(2);
+      let r = await sendReminder(env, id, k.metadata);
+      if (!r.ok && r.parameters && r.parameters.retry_after) { await new Promise(z => setTimeout(z, (r.parameters.retry_after + 1) * 1000)); r = await sendReminder(env, id, k.metadata); }
+      if (!r.ok && r.error_code === 403) await saveChat(env, id, k.metadata.n, false);
+    }));
+    await new Promise(z => setTimeout(z, 1100));
+  }
+}
 
 async function getUser(env, uid) {
   return (await env.DB.get('u:' + uid, 'json')) || { gems: 0, day: '', dayAds: 0, dayGems: 0, invites: 0, adsTotal: 0, created: Date.now() };
@@ -191,6 +298,8 @@ async function collectStats(env) {
     if (m.d === today) { S.activeToday++; S.adsToday += m.da || 0; S.gemsToday += m.dg || 0; }
     S.adsTotal += m.a || 0; S.gemsHeld += m.g || 0; S.gemsEarned += m.e || 0; S.gemsSwapped += m.s || 0; S.gemsRef += m.r || 0;
   }
+  S.subs = 0; S.subsOff = 0;
+  for (const k of await listAll(env, 'c:')) { S.keys++; S.bytes += 60 + k.name.length; if (k.metadata && k.metadata.on === 1) S.subs++; else S.subsOff++; }
   const ws = await listAll(env, 'w:');
   for (const k of ws) {
     S.keys++; S.bytes += ((k.metadata && k.metadata.z) || 300) + k.name.length;
@@ -229,7 +338,7 @@ function adminPage(S) {
     '<h1>🛸 Quản trị UFO Trộm Bò</h1><div class="sub">Số liệu lúc ' + vn(Date.now()) + ' (giờ VN). Ngày tính từ 0h giờ VN. Dữ liệu có thể trễ khoảng 1 phút. <a href="">Tải lại</a></div>' +
     '<h2>👥 Người chơi</h2><div class="grid">' +
     card('Tổng người chơi', S.users.toLocaleString('vi-VN')) + card('Mới hôm nay', S.newToday.toLocaleString('vi-VN')) + card('Hoạt động hôm nay', S.activeToday.toLocaleString('vi-VN')) +
-    card('Quảng cáo hôm nay', S.adsToday.toLocaleString('vi-VN'), 'AdsGram đã xác nhận') + card('Tổng quảng cáo', S.adsTotal.toLocaleString('vi-VN')) + '</div>' +
+    card('Quảng cáo hôm nay', S.adsToday.toLocaleString('vi-VN'), 'AdsGram đã xác nhận') + card('Tổng quảng cáo', S.adsTotal.toLocaleString('vi-VN')) + card('Nhận thông báo bot', S.subs.toLocaleString('vi-VN'), S.subsOff + ' người đã tắt/chặn bot') + '</div>' +
     '<h2>💰 Lãi / lỗ (ước tính)</h2><div class="sub" style="margin-bottom:8px">Nhập số thật để tính chính xác: <label>eCPM AdsGram (USD/1000 lượt) <input id="cpm" type="number" step="0.01" value="' + S.cfg.cpm + '"></label><label>Giá TON (USD) <input id="ton" type="number" step="0.01" value="' + S.cfg.tonUsd + '"></label></div>' +
     '<div class="grid"><div class="card"><div class="k">Doanh thu quảng cáo (tổng)</div><div class="v" id="rev">–</div><div class="n" id="revT">–</div></div>' +
     '<div class="card"><div class="k">Đã trả người chơi</div><div class="v" id="paid">–</div><div class="n">' + S.wPaid + ' lệnh · ' + S.wPaidTon + ' TON</div></div>' +
@@ -242,7 +351,7 @@ function adminPage(S) {
     '<h2>🧾 Đã xử lý gần đây</h2><table><tr><th>Thời gian</th><th>Người chơi</th><th>Số TON</th><th>Kết quả</th><th>Mã giao dịch</th></tr>' + rowsR + '</table>' +
     '<h2>🗄️ Máy chủ & bộ nhớ</h2><div class="grid">' +
     card('Bộ nhớ dữ liệu đã dùng', fmtBytes(S.bytes), pct.toFixed(3) + '% của 1 GB kèm gói', '<div class="bar"><i style="width:' + Math.min(100, Math.max(pct, 0.5)).toFixed(2) + '%"></i></div>') +
-    card('Số bản ghi', S.keys.toLocaleString('vi-VN'), S.users + ' người chơi · ' + (S.keys - S.users) + ' lệnh rút') +
+    card('Số bản ghi', S.keys.toLocaleString('vi-VN'), S.users + ' người chơi · ' + (S.subs + S.subsOff) + ' chat bot · ' + (S.keys - S.users - S.subs - S.subsOff) + ' lệnh rút') +
     card('Gói Cloudflare', 'Workers Paid', '10 triệu lượt gọi, 1 triệu lượt ghi / tháng') + '</div>' +
     '<div class="sub" style="margin-top:8px">Số lượt gọi, lỗi và CPU xem tại <a href="' + S.cfg.metrics + '" target="_blank">Cloudflare → Metrics</a>; chi phí vượt mức xem tại Cloudflare → Billing.</div>' +
     '</main><script>' +
