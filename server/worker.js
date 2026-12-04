@@ -1,6 +1,6 @@
 // UFO Trộm Bò — máy chủ Cloudflare Worker
 // Giữ số dư Ngọc, chỉ cộng hạn mức khi AdsGram xác nhận đã xem quảng cáo,
-// xử lý rút TON, đếm bạn được mời, và trang quản trị /admin?key=ADMIN_KEY.
+// xử lý rút TON, đếm bạn được mời, chatbot Telegram. Trang quản trị: admin.html trên GitHub Pages (dữ liệu lấy từ /admin/stats).
 // Cấu hình trong Cloudflare (Settings → Variables and secrets):
 //   KV binding  DB
 //   Secret ADSGRAM_KEY  chuỗi tự đặt, gắn vào Reward URL của AdsGram
@@ -25,6 +25,7 @@ const CFG = {
   GAME_LINK: 'https://t.me/UfoTromBoBot/play',
   BANNER: 'https://loankoko9988-pixel.github.io/ufo-trom-bo/app-cover.png',
   REMIND_SHARDS: 12,
+  ADMIN_PAGE: 'https://loankoko9988-pixel.github.io/ufo-trom-bo/admin.html',
   CF_METRICS: 'https://dash.cloudflare.com/53405735fa34634f1995ddcbb5f27a56/workers/services/view/ufo-trom-bo/production/metrics',
 };
 
@@ -71,10 +72,8 @@ export default {
       }
 
       if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
-        if (!env.ADMIN_KEY || url.searchParams.get('key') !== env.ADMIN_KEY) return new Response('Sai khoá quản trị.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-        if (url.pathname === '/admin' || url.pathname === '/admin/') {
-          return new Response(adminPage(await collectStats(env)), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
-        }
+        if (!env.ADMIN_KEY || url.searchParams.get('key') !== env.ADMIN_KEY) return new Response('Sai khoá quản trị.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors } });
+        if (url.pathname === '/admin' || url.pathname === '/admin/') return Response.redirect(CFG.ADMIN_PAGE + '#key=' + encodeURIComponent(url.searchParams.get('key')), 302);
         if (url.pathname === '/admin/stats') return json(await collectStats(env));
         if (url.pathname === '/admin/setup-bot') {
           if (!env.BOT_TOKEN) return json({ ok: false, message: 'Chưa có BOT_TOKEN trong Cloudflare.' });
@@ -322,51 +321,6 @@ async function collectStats(env) {
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-function adminPage(S) {
-  const vn = t => t ? new Date(t + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) : '';
-  const rowsP = S.pending.map(w => '<tr><td>' + vn(w.at) + '</td><td>' + esc(w.name) + '<br><small>' + esc(w.uid) + '</small></td><td class="addr"><code>' + esc(w.address) + '</code><button class="mini" data-copy="' + esc(w.address) + '">Chép</button>' + (w.memo ? '<br><small>Memo: <code>' + esc(w.memo) + '</code></small>' : '') + '</td><td>' + w.gems.toLocaleString('vi-VN') + '</td><td><b>' + w.ton + ' TON</b></td><td><button class="ok" data-id="' + esc(w.id) + '" data-st="paid">Đã trả</button> <button class="no" data-id="' + esc(w.id) + '" data-st="rejected">Từ chối</button></td></tr>').join('') || '<tr><td colspan="6" class="empty">Không có lệnh nào đang chờ.</td></tr>';
-  const rowsR = S.recent.map(w => '<tr><td>' + vn(w.doneAt || w.at) + '</td><td>' + esc(w.name) + '</td><td>' + w.ton + ' TON</td><td>' + (w.status === 'paid' ? '✅ Đã trả' : '↩️ Từ chối') + '</td><td><small>' + esc(w.tx || '') + '</small></td></tr>').join('') || '<tr><td colspan="5" class="empty">Chưa có.</td></tr>';
-  const data = JSON.stringify({ adsTotal: S.adsTotal, adsToday: S.adsToday, gemsHeld: S.gemsHeld, gemsToday: S.gemsToday, wPaidTon: S.wPaidTon, wPendingTon: S.wPendingTon, gemPerTon: S.cfg.gemPerTon }).replace(/</g, '\\x3c');
-  const pct = (S.bytes / S.cfg.kvBytes * 100);
-  return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quản trị UFO Trộm Bò</title><style>' +
-    'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#0f1522;color:#e8edf5}main{max-width:1100px;margin:0 auto;padding:20px}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 10px;color:#9fc3ff}.sub{color:#8a96ab;font-size:13px}' +
-    '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.card{background:#18213a;border:1px solid #253154;border-radius:10px;padding:12px}.card .k{font-size:12px;color:#8a96ab}.card .v{font-size:22px;font-weight:700;margin-top:4px}.card .n{font-size:12px;color:#8a96ab;margin-top:2px}' +
-    '.good{color:#5ee08a}.bad{color:#ff7a7a}.warn{color:#ffd166}table{width:100%;border-collapse:collapse;font-size:13px;background:#18213a;border-radius:10px;overflow:hidden}th,td{padding:8px;border-bottom:1px solid #253154;text-align:left;vertical-align:top}th{background:#1f2a48;color:#b8c4da;font-weight:600}.empty{text-align:center;color:#8a96ab}' +
-    'code{font-size:12px;word-break:break-all}.addr{max-width:300px}button{cursor:pointer;border:0;border-radius:6px;padding:6px 10px;font-weight:600}.ok{background:#2fb36a;color:#fff}.no{background:#4a2a35;color:#ffb3b3}.mini{background:#2a3658;color:#cfe0ff;padding:2px 6px;font-size:11px;margin-left:4px}' +
-    '.bar{height:8px;background:#253154;border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#5ea0ff}label{font-size:13px;color:#b8c4da;margin-right:14px}input{background:#0f1522;color:#e8edf5;border:1px solid #33416a;border-radius:6px;padding:5px 8px;width:80px}a{color:#9fc3ff}' +
-    '</style></head><body><main>' +
-    '<h1>🛸 Quản trị UFO Trộm Bò</h1><div class="sub">Số liệu lúc ' + vn(Date.now()) + ' (giờ VN). Ngày tính từ 0h giờ VN. Dữ liệu có thể trễ khoảng 1 phút. <a href="">Tải lại</a></div>' +
-    '<h2>👥 Người chơi</h2><div class="grid">' +
-    card('Tổng người chơi', S.users.toLocaleString('vi-VN')) + card('Mới hôm nay', S.newToday.toLocaleString('vi-VN')) + card('Hoạt động hôm nay', S.activeToday.toLocaleString('vi-VN')) +
-    card('Quảng cáo hôm nay', S.adsToday.toLocaleString('vi-VN'), 'AdsGram đã xác nhận') + card('Tổng quảng cáo', S.adsTotal.toLocaleString('vi-VN')) + card('Nhận thông báo bot', S.subs.toLocaleString('vi-VN'), S.subsOff + ' người đã tắt/chặn bot') + '</div>' +
-    '<h2>💰 Lãi / lỗ (ước tính)</h2><div class="sub" style="margin-bottom:8px">Nhập số thật để tính chính xác: <label>eCPM AdsGram (USD/1000 lượt) <input id="cpm" type="number" step="0.01" value="' + S.cfg.cpm + '"></label><label>Giá TON (USD) <input id="ton" type="number" step="0.01" value="' + S.cfg.tonUsd + '"></label></div>' +
-    '<div class="grid"><div class="card"><div class="k">Doanh thu quảng cáo (tổng)</div><div class="v" id="rev">–</div><div class="n" id="revT">–</div></div>' +
-    '<div class="card"><div class="k">Đã trả người chơi</div><div class="v" id="paid">–</div><div class="n">' + S.wPaid + ' lệnh · ' + S.wPaidTon + ' TON</div></div>' +
-    '<div class="card"><div class="k">Đang chờ rút</div><div class="v" id="pend">–</div><div class="n">' + S.wPending + ' lệnh · ' + S.wPendingTon + ' TON</div></div>' +
-    '<div class="card"><div class="k">Ngọc người chơi đang giữ</div><div class="v" id="held">–</div><div class="n">' + S.gemsHeld.toLocaleString('vi-VN') + ' Ngọc (có thể rút sau)</div></div>' +
-    '<div class="card"><div class="k">Lãi nếu trả hết</div><div class="v" id="profit">–</div><div class="n" id="ratio">–</div></div></div>' +
-    '<div class="sub" style="margin-top:8px">Ngọc đã phát: ' + S.gemsEarned.toLocaleString('vi-VN') + ' (hôm nay ' + S.gemsToday.toLocaleString('vi-VN') + ', thưởng mời bạn ' + S.gemsRef.toLocaleString('vi-VN') + ') · Đã đổi sang coin (không phải trả): ' + S.gemsSwapped.toLocaleString('vi-VN') + '. Tỉ lệ trả cho người chơi nên ≤ 50% doanh thu. Đối chiếu doanh thu thật ở AdsGram → Platforms.</div>' +
-    '<h2>💸 Lệnh rút đang chờ (' + S.wPending + ')</h2><div class="sub" style="margin-bottom:8px">Chuyển đúng số TON tới địa chỉ (ghi memo nếu có) bằng ví của bạn, rồi bấm "Đã trả" và dán mã giao dịch. "Từ chối" sẽ hoàn Ngọc cho người chơi.</div>' +
-    '<table><tr><th>Thời gian</th><th>Người chơi</th><th>Địa chỉ ví</th><th>Ngọc</th><th>Chuyển</th><th></th></tr>' + rowsP + '</table>' +
-    '<h2>🧾 Đã xử lý gần đây</h2><table><tr><th>Thời gian</th><th>Người chơi</th><th>Số TON</th><th>Kết quả</th><th>Mã giao dịch</th></tr>' + rowsR + '</table>' +
-    '<h2>🗄️ Máy chủ & bộ nhớ</h2><div class="grid">' +
-    card('Bộ nhớ dữ liệu đã dùng', fmtBytes(S.bytes), pct.toFixed(3) + '% của 1 GB kèm gói', '<div class="bar"><i style="width:' + Math.min(100, Math.max(pct, 0.5)).toFixed(2) + '%"></i></div>') +
-    card('Số bản ghi', S.keys.toLocaleString('vi-VN'), S.users + ' người chơi · ' + (S.subs + S.subsOff) + ' chat bot · ' + (S.keys - S.users - S.subs - S.subsOff) + ' lệnh rút') +
-    card('Gói Cloudflare', 'Workers Paid', '10 triệu lượt gọi, 1 triệu lượt ghi / tháng') + '</div>' +
-    '<div class="sub" style="margin-top:8px">Số lượt gọi, lỗi và CPU xem tại <a href="' + S.cfg.metrics + '" target="_blank">Cloudflare → Metrics</a>; chi phí vượt mức xem tại Cloudflare → Billing.</div>' +
-    '</main><script>' +
-    'const D=' + data + ';const f=(n,d)=>n.toLocaleString("vi-VN",{maximumFractionDigits:d==null?2:d});const u=n=>f(n,2)+" USD";' +
-    'function calc(){const cpm=+document.getElementById("cpm").value||0,ton=+document.getElementById("ton").value||0;const rev=D.adsTotal*cpm/1000,revT=D.adsToday*cpm/1000;const paid=D.wPaidTon*ton,pend=D.wPendingTon*ton,held=D.gemsHeld/D.gemPerTon*ton;const cost=paid+pend+held,profit=rev-cost,ratio=rev>0?cost/rev*100:0;' +
-    'document.getElementById("rev").textContent=u(rev);document.getElementById("revT").textContent="Hôm nay: "+u(revT);document.getElementById("paid").textContent=u(paid);document.getElementById("pend").textContent=u(pend);document.getElementById("held").textContent=u(held);' +
-    'const p=document.getElementById("profit");p.textContent=(profit>=0?"+":"-")+u(Math.abs(profit));p.className="v "+(profit>=0?"good":"bad");const r=document.getElementById("ratio");r.textContent="Trả người chơi: "+f(ratio,1)+"% doanh thu";r.className="n "+(ratio<=55?"good":ratio<=80?"warn":"bad")}' +
-    'document.getElementById("cpm").oninput=calc;document.getElementById("ton").oninput=calc;calc();' +
-    'document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent="Đã chép"});' +
-    'document.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{const st=b.dataset.st;let tx="";if(st==="paid"){tx=prompt("Dán mã giao dịch TON (có thể bỏ trống):");if(tx===null)return}else if(!confirm("Từ chối lệnh này và hoàn Ngọc cho người chơi?"))return;' +
-    'const q=new URLSearchParams(location.search);q.set("id",b.dataset.id);q.set("status",st);if(tx)q.set("tx",tx);b.disabled=true;const r=await fetch("/admin/mark?"+q).then(r=>r.json()).catch(()=>({ok:false}));if(r.ok)location.reload();else{alert(r.message||"Lỗi, thử lại.");b.disabled=false}});' +
-    '</script></body></html>';
-}
-function card(k, v, n, extra) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (n ? '<div class="n">' + n + '</div>' : '') + (extra || '') + '</div>'; }
-function fmtBytes(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB'; }
 
 // Kiểm tra initData bằng chữ ký công khai của Telegram (Ed25519) — không cần BOT_TOKEN.
 const TG_PUBKEY = 'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
