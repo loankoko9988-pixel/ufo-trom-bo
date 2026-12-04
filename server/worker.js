@@ -15,7 +15,7 @@ const CFG = {
   TON_USD: 1.5,
   GEM_PER_TON: 10000,
   FREE_DAILY_GEMS: 1,
-  DAILY_GEM_ADS: 60,
+  DAILY_GEM_ADS: 1e9, // không giới hạn số QC mỗi ngày
   MIN_WITHDRAW_GEMS: 10000,
   WITHDRAW_FEE: 0.05,
   REF_QUALIFY_ADS: 10,
