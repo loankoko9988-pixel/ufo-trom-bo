@@ -538,7 +538,7 @@ function refreshUI(){refreshHUD();S.rate=currentRate();S.gemRate=currentGemRate(
 $('#adBoost').onclick=async()=>{if(await showAd()){S.boostUntil=Math.max(NOW(),S.boostUntil)+CONFIG.BOOST_SECONDS*1000;notify('success');toast('X2 coin đã bật!');save();refreshUI()}};
 $('#adSuper').onclick=async()=>{if(await showAd()){S.superUntil=NOW()+CONFIG.SUPER_SECONDS*1000;notify('success');toast('Siêu tốc! Bay và hút nhanh gấp đôi trong 3 phút.');save();refreshUI()}};
 $('#adBag').onclick=async()=>{const r=bagReward();if(await showAd()){earn(r,false);S.bagAt=NOW();notify('success');float(180,240,'+'+fmt(r)+' coin','#f0c975',14);burst(180,240,'#f0c975',30);save();refreshUI()}};
-$('#stage').addEventListener('pointerdown',e=>{if(e.target!==canvas)return;const r=canvas.getBoundingClientRect(),sc=Math.max(r.width/W,r.height/H),ox=(r.width-W*sc)/2,oy=(r.height-H*sc)/2,x=(e.clientX-r.left-ox)/sc,y=(e.clientY-r.top-oy)/sc;
+$('#stage').addEventListener(window.PointerEvent?'pointerdown':'touchstart',e=>{if(e.target!==canvas)return;const pt=e.touches&&e.touches[0]?e.touches[0]:e;const r=canvas.getBoundingClientRect(),sc=Math.max(r.width/W,r.height/H),ox=(r.width-W*sc)/2,oy=(r.height-H*sc)/2,x=(pt.clientX-r.left-ox)/sc,y=(pt.clientY-r.top-oy)/sc;
  if(Math.abs(x-SHIP.x)<52&&Math.abs(y-SHIP.y-12)<46){openShip();return}turbo=3;haptic('soft')});
 
 /* thùng hàng */
@@ -660,7 +660,7 @@ function refWelcome(){const sp=tg?.initDataUnsafe?.start_param||'';if(S.refBonus
 /* ===== VÒNG LẶP ===== */
 function frame(now){const dt=Math.min(.05,(now-last)/1000||.016);last=now;if(!paused)update(dt);render();requestAnimationFrame(frame)}
 let uiTick=0;setInterval(()=>{refreshUI();updateBadge();refreshShip();if(uiTick%60===59)syncState();if(++uiTick%5===0)save()},1000);
-window.addEventListener('error',e=>{try{toast('Lỗi: '+String(e.message||e).slice(0,80))}catch(_){}});
+window.addEventListener('error',e=>{try{toast('Lỗi: '+String(e.message||e).slice(0,80))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{toast('Lỗi: '+String((e.reason&&e.reason.message)||e.reason).slice(0,80))}catch(_){}});
 buildUps();fitStage();if(window.ResizeObserver){const stageRO=new ResizeObserver(()=>fitStage());stageRO.observe($('#stage'))}else{addEventListener('resize',fitStage);setTimeout(fitStage,300)}try{tg?.onEvent?.('viewportChanged',fitStage)}catch{}
 load(s=>{if(s){const away=(NOW()-s.savedAt)/1000;S=s;offerOffline(away)}buildBackdrop();setupGuards();for(let i=0;i<5;i++)spawnAnimal(true);updateMapBtn();rollDay();refWelcome();syncState();askPm();if(!pendingOff)checkDaily();
  const name=tg?.initDataUnsafe?.user?.first_name;toast(name?`Chào ${name}! UFO đã sẵn sàng.`:'UFO đã sẵn sàng. Nâng cấp để trộm nhanh hơn!');refreshUI();requestAnimationFrame(frame)});

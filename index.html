@@ -2021,9 +2021,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       refreshUI2();
     }
   };
-  $("#stage").addEventListener("pointerdown", (e) => {
+  $("#stage").addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", (e) => {
     if (e.target !== canvas) return;
-    const r = canvas.getBoundingClientRect(), sc = Math.max(r.width / W, r.height / H), ox = (r.width - W * sc) / 2, oy = (r.height - H * sc) / 2, x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
+    const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+    const r = canvas.getBoundingClientRect(), sc = Math.max(r.width / W, r.height / H), ox = (r.width - W * sc) / 2, oy = (r.height - H * sc) / 2, x = (pt.clientX - r.left - ox) / sc, y = (pt.clientY - r.top - oy) / sc;
     if (Math.abs(x - SHIP.x) < 52 && Math.abs(y - SHIP.y - 12) < 46) {
       openShip2();
       return;
@@ -2269,6 +2270,12 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     } catch (_) {
     }
   });
+  window.addEventListener("unhandledrejection", (e) => {
+    try {
+      toast2("Lỗi: " + String(e.reason && e.reason.message || e.reason).slice(0, 80));
+    } catch (_) {
+    }
+  });
   buildUps2();
   fitStage2();
   if (window.ResizeObserver) {
@@ -2306,5 +2313,5 @@ var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 }
 </script>
-</body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 20:42</div></body>
 </html>
