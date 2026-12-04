@@ -258,7 +258,8 @@ const CONFIG={
  SUPER_SECONDS:180,            // siêu tốc: x2 tốc độ bay + hút trong 3 phút
  SUPER_COOLDOWN:300,
  BAG_COOLDOWN:180,             // túi coin: 3 phút / lần
- // Nâng cấp xen kẽ: cấp lẻ (1,3,5…) mua bằng vàng, cấp chẵn (2,4,6…) mở bằng 1 quảng cáo
+ AD_LEVEL_ADS:3,               // nâng cấp xen kẽ: cấp lẻ mua bằng vàng, cấp chẵn mở bằng quảng cáo (3 QC)
+  AD_LEVEL_STEP:50,             // cứ mỗi 50 cấp thì cần thêm 1 QC (Lv0-49: 3, Lv50-99: 4, …)
  CRATE_EVERY:15,               // cứ 15 chuyến giao hàng rơi 1 thùng
  STORE_BASE_MIN:60,            // kho tàu mẹ chứa Ngọc đào được trong 60 phút, sau đó phải vào thu hoạch
  STORE_PER_LV_MIN:3,           // mỗi cấp 'Kho tàu mẹ' +3 phút
@@ -319,11 +320,11 @@ const UPS={
  cargo:{name:'Kho tàu mẹ',base:360,grow:1.15,icon:'<path d="M1 3h10v7H1Z" fill="#c3976b"/><path d="M2 4h8v5H2Z" fill="#9c7158"/><path d="M1 3h10v1H1Zm4 0h2v7H5Z" fill="#eed09a"/>'},
  value:{name:'Chợ đêm',base:240,grow:1.14,icon:'<path d="M2 2h8v2H2Z" fill="#b15d60"/><path d="M3 4h6v6H3Z" fill="#43505e"/><path d="M5 6h2v4H5Z" fill="#ffd89a"/><path d="M1 4h10v1H1Z" fill="#e5efdf"/>'}
 };
-function fresh(){return {store:0,harvestAt:NOW(),gemRate:0,freeUpAds:0,dst:{ads:0,steal:0,ups:0,share:0},claimD:{},claimA:{},invites:0,refBonus:false,tonAddr:'',dayGems:0,swapped:0,gems:0,gemsTotal:0,day:'',dayAds:0,streak:0,lastDay:'',superUntil:0,freeUpAt:0,deliveries:0,crate:false,maps:['m1'],map:'m1',coins:0,stolen:0,earned:0,lv:{speed:0,beam:0,cargo:0,value:0},boostUntil:0,bagAt:0,rate:0,savedAt:NOW()}}
+function fresh(){return {store:0,harvestAt:NOW(),gemRate:0,freeUpAds:0,dst:{ads:0,steal:0,ups:0,share:0},claimD:{},claimA:{},invites:0,refBonus:false,tonAddr:'',dayGems:0,swapped:0,gems:0,gemsTotal:0,day:'',dayAds:0,streak:0,lastDay:'',superUntil:0,freeUpAt:0,deliveries:0,crate:false,maps:['m1'],map:'m1',coins:0,stolen:0,earned:0,lv:{speed:0,beam:0,cargo:0,value:0},adProg:{},boostUntil:0,bagAt:0,rate:0,savedAt:NOW()}}
 let S=fresh();
 function parse(raw){try{const d=JSON.parse(raw);if(!d||typeof d!=='object')return null;const s=fresh();
  for(const k of['coins','stolen','earned','boostUntil','bagAt','rate','savedAt','dayGems','swapped','gems','gemsTotal','dayAds','streak','superUntil','freeUpAt','freeUpAds','gemRate','store','harvestAt','deliveries'])if(Number.isFinite(d[k])&&d[k]>=0)s[k]=d[k];
- for(const k in UPS)if(Number.isInteger(d.lv?.[k]))s.lv[k]=Math.max(0,Math.min(1e5,d.lv[k]));
+ for(const k in UPS)if(Number.isInteger(d.lv?.[k]))s.lv[k]=Math.max(0,Math.min(1e5,d.lv[k]));if(d.adProg&&typeof d.adProg==='object'){s.adProg={};for(const k in UPS)if(Number.isInteger(d.adProg[k])&&d.adProg[k]>=0)s.adProg[k]=Math.min(d.adProg[k],99)}
  if(Array.isArray(d.maps))s.maps=['m1',...new Set(d.maps.filter(id=>MAP[id]&&id!=='m1'))];if(s.maps.includes(d.map))s.map=d.map;if(d.dst&&typeof d.dst==='object')for(const k of['ads','steal','ups','share'])if(Number.isFinite(d.dst[k]))s.dst[k]=d.dst[k];for(const k of['claimD','claimA'])if(d[k]&&typeof d[k]==='object')for(const id in d[k])if(d[k][id]===true)s[k][id]=true;if(Number.isInteger(d.invites)&&d.invites>=0)s.invites=d.invites;s.refBonus=d.refBonus===true;
  for(const k of['day','lastDay'])if(typeof d[k]==='string')s[k]=d[k];if(typeof d.tonAddr==='string')s.tonAddr=d.tonAddr.slice(0,80);s.crate=d.crate===true;return s}catch{return null}}
 let lastCloud=0;
@@ -521,12 +522,12 @@ function render(){ctx.drawImage(backdrop,0,0);
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
 function currentRate(){const now=performance.now();rateWin=rateWin.filter(r=>now-r[0]<90000);if(!rateWin.length)return S.rate||0;const span=Math.max(20000,now-rateWin[0][0]);const r=rateWin.reduce((a,b)=>a+b[1],0)/(span/1000);return boosted()?r/2:r}
 function buildUps(){const box=$('#ups');box.innerHTML='';for(const k in UPS){const u=UPS[k],b=document.createElement('button');b.className='up';b.id='up-'+k;b.innerHTML=`<svg viewBox="0 0 12 12" aria-hidden="true">${u.icon}</svg><b>${u.name}<i></i></b><span><svg viewBox="0 0 12 12" style="width:13px;height:13px;grid-row:auto" aria-hidden="true"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z" fill="#f0c975"/></svg><span class="c"></span><em></em></span><span class="qc" hidden>XEM QC</span>`;b.onclick=()=>buy(k);box.appendChild(b)}}
-const needAd=k=>S.lv[k]%2===1;
-async function buy(k){if(adBusy)return;if(needAd(k)){if(!(await showAd()))return}else{const c=cost(k);if(S.coins<c)return;S.coins-=c}S.lv[k]+=1;rollDay();S.dst.ups+=1;haptic('medium');burst(ufo.x,ufo.y,'#c4ee9c',16);float(ufo.x,ufo.y-34,UPS[k].name+' Lv'+S.lv[k],'#c4ee9c',9);save();refreshUI()}
+const needAd=k=>S.lv[k]%2===1;const adsFor=k=>CONFIG.AD_LEVEL_ADS+Math.floor(S.lv[k]/CONFIG.AD_LEVEL_STEP);const adDone=k=>(S.adProg&&S.adProg[k])||0;
+async function buy(k){if(adBusy)return;if(needAd(k)){if(!(await showAd()))return;S.adProg=S.adProg||{};S.adProg[k]=adDone(k)+1;const need=adsFor(k);if(S.adProg[k]<need){toast('Đã xem '+S.adProg[k]+'/'+need+' quảng cáo. Xem thêm '+(need-S.adProg[k])+' để lên '+UPS[k].name+' Lv'+(S.lv[k]+1)+'.');save();refreshUI();return}S.adProg[k]=0}else{const c=cost(k);if(S.coins<c)return;S.coins-=c}S.lv[k]+=1;rollDay();S.dst.ups+=1;haptic('medium');burst(ufo.x,ufo.y,'#c4ee9c',16);float(ufo.x,ufo.y-34,UPS[k].name+' Lv'+S.lv[k],'#c4ee9c',9);save();refreshUI()}
 function refreshHUD(){$('#coins').textContent=fmt(S.coins);$('#gems').textContent=S.gems<1000?fmtG(S.gems):fmt(S.gems);$('#stolen').textContent=fmt(S.stolen);if($('#shop').classList.contains('open'))refreshShop()}
 function currentGemRate(){const now=performance.now();rateWinG=rateWinG.filter(r=>now-r[0]<90000);if(rateWinG.length<2)return S.gemRate||0;const span=Math.max(20000,now-rateWinG[0][0]);return rateWinG.reduce((a,b)=>a+b[1],0)/(span/1000)}
 function refreshUI(){refreshHUD();S.rate=currentRate();S.gemRate=currentGemRate();$('#rate').textContent='+'+(S.rate<10?S.rate.toFixed(1):fmt(S.rate))+' / giây'+(boosted()?' · x2':'');
- for(const k in UPS){const b=$('#up-'+k),ad=needAd(k),c=cost(k),poor=!ad&&S.coins<c;b.disabled=adBusy||poor;b.classList.toggle('ok',!poor);b.classList.toggle('adlv',ad);b.querySelector('.qc').hidden=!ad;b.querySelector('.qc').textContent='XEM QC → Lv'+(S.lv[k]+1);b.querySelector('i').textContent='Lv'+S.lv[k];b.querySelector('.c').textContent=ad?'Miễn phí':fmt(c);b.querySelector('em').textContent=upEffect(k)}
+ for(const k in UPS){const b=$('#up-'+k),ad=needAd(k),c=cost(k),poor=!ad&&S.coins<c;b.disabled=adBusy||poor;b.classList.toggle('ok',!poor);b.classList.toggle('adlv',ad);b.querySelector('.qc').hidden=!ad;b.querySelector('.qc').textContent='QC '+adDone(k)+'/'+adsFor(k)+' → Lv'+(S.lv[k]+1);b.querySelector('i').textContent='Lv'+S.lv[k];b.querySelector('.c').textContent=ad?'Miễn phí':fmt(c);b.querySelector('em').textContent=upEffect(k)}
  const left=Math.max(0,(S.boostUntil-NOW())/1000);$('#boostTag').hidden=left<=0;$('#boostTag').textContent='X2 COIN · '+mmss(left);
  $('#boostSub').textContent=left>0?'Còn '+mmss(left):'QC · +3 phút';$('#adBoost').disabled=adBusy||left>CONFIG.BOOST_MAX-CONFIG.BOOST_SECONDS;
  const sl=Math.max(0,(S.superUntil-NOW())/1000),scd=Math.max(0,CONFIG.SUPER_COOLDOWN-(NOW()-S.superUntil+CONFIG.SUPER_SECONDS*1000)/1000);$('#superSub').textContent=sl>0?'Còn '+mmss(sl):scd>0?'Chờ '+mmss(scd):'QC · 3 phút';$('#adSuper').disabled=adBusy||sl>0||scd>0;
