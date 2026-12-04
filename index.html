@@ -170,7 +170,7 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 <div class="modal" id="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
  <div class="box"><div class="shop-head"><h2 id="shopTitle">Shop bản đồ</h2><span class="wallet" id="shopCoins">0 coin</span><button id="shopClose" aria-label="Đóng shop">×</button></div>
-  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn có loài giá trị cao hơn, mỗi con hút lên cho nhiều Ngọc hơn (Ngọc x…). Map đã mua có thể quay lại bất cứ lúc nào.</p>
+  <p style="margin:0 0 10px;font-size:13px">Map đắt hơn có loài giá trị cao hơn, mỗi con hút lên cho nhiều coin hơn (coin x…). Map đã mua có thể quay lại bất cứ lúc nào.</p>
   <div class="maplist" id="maplist"></div></div>
 </div>
 <div class="modal" id="wallet" role="dialog" aria-modal="true" aria-labelledby="walTitle">
@@ -200,12 +200,11 @@ button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </div>
 <div class="modal" id="ship" role="dialog" aria-modal="true" aria-labelledby="shipTitle">
  <div class="box wal"><div class="shop-head"><h2 id="shipTitle">Tàu mẹ</h2><button id="shipClose" aria-label="Đóng">×</button></div>
-  <p style="margin:0 0 6px">Mỗi lượt UFO con trở về, Ngọc được cất vào tàu mẹ. Thu hoạch để chuyển vào ví.</p>
+  <p style="margin:0 0 6px">Tàu mẹ tự đào <b style="color:#9fe3f5"><span id="shipRate">2</span> Ngọc/giờ</b>, 24/24 kể cả khi bạn offline. Thu hoạch để chuyển Ngọc vào ví.</p>
   <div class="bal"><svg class="gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h6l3 3-6 7-6-7Z" fill="#3a6f8f"/><path d="M3 2h6l2 2-5 6-5-6Z" fill="#7fd6f0"/><path d="M4 2h4l1 2H3Z" fill="#c9f3ff"/><path d="M5 5h2v3H6Z" fill="#4fb3d6"/></svg><span id="shipStore">0</span></div>
   <div class="kv"><span>Sức chứa kho</span><b id="shipCap">1 giờ</b></div><div class="bar"><i id="shipBar" style="width:0%"></i></div>
   <div class="kv"><span id="shipLeftL">Đầy sau</span><b id="shipLeft">60 phút</b></div>
-  <p id="shipQuotaNote" style="font-size:12.5px;color:#ffb18a;margin:6px 0 0" hidden>Hết chỗ Ngọc nên UFO đang chỉ ra coin. Bấm Thu hoạch (xem 1 quảng cáo) để UFO đào tiếp Ngọc.</p>
-  <p style="font-size:12px;margin:8px 0 12px">Tàu mẹ đầy thì UFO con <b>nghỉ</b>, không trộm thú nữa cho tới khi bạn thu hoạch. Nâng cấp "Kho tàu mẹ" để chứa lâu hơn.</p>
+    <p style="font-size:12px;margin:8px 0 12px">Kho đầy thì tàu mẹ ngừng đào Ngọc và UFO con <b>nghỉ</b>, chờ bạn vào thu hoạch. Nâng cấp "Kho tàu mẹ" để chứa lâu hơn.</p>
   <button class="btn pri" id="harvest" style="width:100%">📺 XEM QC · THU HOẠCH</button></div>
 </div>
 <div class="modal" id="crate" role="dialog" aria-modal="true" aria-labelledby="crTitle">
@@ -277,8 +276,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     // phí rút 5% (giữ lại, không trả)
     FREE_DAILY_GEMS: 1,
     // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
-    STEAL_GEM_RATE: 0.1,
-    // Ngọc mỗi con = 0,1 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
+    GEM_PER_HOUR: 2,
+    // tàu mẹ tự đào 2 Ngọc/giờ, 24/24 (cả khi offline) tới khi kho đầy
     AD_TIMEOUT: 75,
     // giây: quảng cáo không phản hồi thì mở khoá lại các nút
     DAILY_GEM_ADS: 1e9,
@@ -417,7 +416,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       rollDay();
       S.dst.ads++;
       if (API()) {
-        float(180, G - 200, "Đang mở thêm Ngọc…", "#9fe3f5", 9);
         setTimeout(syncState, 2500);
         setTimeout(syncState, 9e3);
       } else grantGems();
@@ -471,7 +469,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     value: { name: "Chợ đêm", base: 240, grow: 1.14, icon: '<path d="M2 2h8v2H2Z" fill="#b15d60"/><path d="M3 4h6v6H3Z" fill="#43505e"/><path d="M5 6h2v4H5Z" fill="#ffd89a"/><path d="M1 4h10v1H1Z" fill="#e5efdf"/>' }
   };
   function fresh() {
-    return { store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
+    return { gv: 2, legStore: 0, store: 0, harvestAt: NOW(), gemRate: 0, freeUpAds: 0, dst: { ads: 0, steal: 0, ups: 0, share: 0 }, claimD: {}, claimA: {}, invites: 0, refBonus: false, tonAddr: "", dayGems: 0, swapped: 0, gems: 0, gemsTotal: 0, day: "", dayAds: 0, streak: 0, lastDay: "", superUntil: 0, freeUpAt: 0, deliveries: 0, crate: false, maps: ["m1"], map: "m1", coins: 0, stolen: 0, earned: 0, lv: { speed: 0, beam: 0, cargo: 0, value: 0 }, adProg: {}, boostUntil: 0, bagAt: 0, rate: 0, savedAt: NOW() };
   }
   let S = fresh();
   function parse(raw) {
@@ -480,7 +478,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const d = JSON.parse(raw);
       if (!d || typeof d !== "object") return null;
       const s = fresh();
-      for (const k of ["adsAll", "minedAll", "daysAll", "askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
+      for (const k of ["legStore", "adsAll", "minedAll", "daysAll", "askedPm", "coins", "stolen", "earned", "boostUntil", "bagAt", "rate", "savedAt", "dayGems", "swapped", "gems", "gemsTotal", "dayAds", "streak", "superUntil", "freeUpAt", "freeUpAds", "gemRate", "store", "harvestAt", "deliveries"]) if (Number.isFinite(d[k]) && d[k] >= 0) s[k] = d[k];
       for (const k in UPS) if (Number.isInteger((_a2 = d.lv) == null ? void 0 : _a2[k])) s.lv[k] = Math.max(0, Math.min(1e5, d.lv[k]));
       if (d.adProg && typeof d.adProg === "object") {
         s.adProg = {};
@@ -499,6 +497,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       for (const k of ["day", "lastDay"]) if (typeof d[k] === "string") s[k] = d[k];
       if (typeof d.tonAddr === "string") s.tonAddr = d.tonAddr.slice(0, 80);
       s.crate = d.crate === true;
+      if (d.gv !== 2) {
+        s.legStore = s.store;
+        s.gv = 2;
+      }
       return s;
     } catch (e) {
       return null;
@@ -556,6 +558,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   const storeMs = () => storeMin(S.lv.cargo) * 6e4;
   const storeLeft = () => Math.max(0, storeMs() - (NOW() - S.harvestAt));
   const storeFull = () => storeLeft() <= 0;
+  function tickStore() {
+    S.store = Math.round(((S.legStore || 0) + CONFIG.GEM_PER_HOUR * Math.min(storeMs(), Math.max(0, NOW() - S.harvestAt)) / 36e5) * 100) / 100;
+  }
   const hm = (min) => {
     min = Math.floor(min);
     const h = Math.floor(min / 60), m = min % 60;
@@ -637,11 +642,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     } catch (e) {
     }
   }
-  const gemRoom = () => {
-    rollDay();
-    if (API()) return Math.max(0, Math.round((srvQuota - S.store) * 100) / 100);
-    return Math.max(0, Math.round((CONFIG.FREE_DAILY_GEMS * (S.daysAll || 1) + (S.adsAll || 0) * gemPerAd() - (S.minedAll || 0)) * 100) / 100);
-  };
   function grantGems() {
     rollDay();
     if (S.dayAds >= CONFIG.DAILY_GEM_ADS) return;
@@ -649,7 +649,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     S.dayAds++;
     S.adsAll = (S.adsAll || 0) + 1;
     capWarned = false;
-    float(180, G - 200, "UFO trộm thêm được " + fmtG(g) + " Ngọc", "#9fe3f5", 9);
     save();
   }
   function fmt(n) {
@@ -1369,12 +1368,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           cargoVal += valueOf(c.k);
           S.dst.steal++;
           burst(ufo.x, ufo.y, "#bfee9c", 10);
-          {
-            const pot = Math.max(0.01, Math.round(CONFIG.STEAL_GEM_RATE * Math.sqrt(c.k.val * valMul(S.lv.value)) * curMap().mult * 100) / 100);
-            rateWinG.push([performance.now(), pot]);
-            cargoGem += pot;
-            float(ufo.x, ufo.y - 26, "+1 " + c.k.name, "#c4ee9c", 8);
-          }
+          float(ufo.x, ufo.y - 26, "+1 " + c.k.name, "#c4ee9c", 8);
           ufo.target = null;
           ufo.mode = ufo.cargo.length >= capacity() ? "return" : "seek";
           refreshHUD();
@@ -1388,18 +1382,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         S.stolen += n;
         ufo.cargo = [];
         cargoVal = 0;
-        const g = storeFull() ? 0 : Math.min(gemRoom(), Math.round(cargoGem * 100) / 100);
         cargoGem = 0;
-        if (g >= 0.01) {
-          S.store = Math.round((S.store + g) * 100) / 100;
-          S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
-          S.minedAll = Math.round(((S.minedAll || 0) + g) * 100) / 100;
-          float(SHIP.x, SHIP.y + 58, "+" + fmtG(g) + " Ngọc vào tàu mẹ", "#9fe3f5", 10);
-          burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 14);
-        } else if (gemRoom() < 0.01 && !capWarned) {
-          capWarned = true;
-          toast("Hết hạn mức Ngọc hôm nay. Xem quảng cáo bất kỳ để mở thêm!");
-        }
         burst(SHIP.x, SHIP.y + 30, "#f0c975", 26);
         float(SHIP.x, SHIP.y + 42, "+" + fmt(v) + " coin", "#f0c975", 12);
         notify("success");
@@ -1479,7 +1462,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       rect(SHIP.x - 25, sy + 33, 50 * Math.min(1, f), 3, f >= 1 ? "#ffb18a" : "#9fe3f5");
       text("◆ " + fmtG(S.store), SHIP.x + 1, sy + 47, "#0b1424", 8, true);
       text("◆ " + fmtG(S.store), SHIP.x, sy + 46, "#9fe3f5", 8, true);
-      if (f < 1 && gemRoom() < 0.01 && Math.sin(t * 3) > 0) text("HẾT NGỌC HÔM NAY · XEM QC", SHIP.x, sy + 58, "#ffb18a", 7, true);
       if (f >= 1) {
         glow(SHIP.x, sy, 60, "#ffb18a", 0.12 + 0.08 * Math.sin(t * 5));
         if (Math.sin(t * 5) > 0) text("ĐẦY · CHẠM ĐỂ THU", SHIP.x, sy + 58, "#ffb18a", 7, true);
@@ -1841,25 +1823,26 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     return h ? h + " giờ" + (m ? " " + m + " phút" : "") : m + " phút";
   };
   function offerOffline(sec) {
-    if (sec < 60 || !S.rate && !S.gemRate) return;
+    tickStore();
+    if (sec < 60 || !S.rate && S.store < 0.01) return;
     const storeSec = Math.max(0, (storeMs() - (NOW() - sec * 1e3 - S.harvestAt)) / 1e3), s = Math.min(sec, CONFIG.OFFLINE_CAP, storeSec), amt = Math.floor(s * S.rate * CONFIG.OFFLINE_RATE);
-    pendingGem = Math.floor(s * (S.gemRate || 0) * CONFIG.OFFLINE_RATE * 100) / 100;
+    pendingGem = S.store;
     if (amt < 1 && pendingGem < 0.01) return;
     pendingOff = amt;
     $("#offTitle").textContent = "UFO đào AFK " + dur(s) + "!";
     $("#offCopy").textContent = "Trong lúc bạn offline, UFO vẫn tự trộm thú" + (sec > CONFIG.OFFLINE_CAP ? " (tối đa " + dur(CONFIG.OFFLINE_CAP) + ")" : "") + ".";
-    const room = gemRoom(), g = Math.min(room, pendingGem);
+    const g = pendingGem;
     $("#offAmount").innerHTML = "";
     const c = document.createElement("div");
     c.textContent = "+" + fmt(amt) + " coin";
     const gd = document.createElement("div");
     gd.style.cssText = "color:#9fe3f5;font-size:24px";
-    gd.textContent = "+" + fmtG(g) + " Ngọc vào tàu mẹ";
+    gd.textContent = "◆ " + fmtG(g) + " Ngọc đang chờ trong tàu mẹ";
     $("#offAmount").append(c, gd);
     {
       const n = document.createElement("div");
       n.style.cssText = "font-size:12px;color:#b8cbbd;font-weight:500;margin-top:4px";
-      n.textContent = pendingGem > room + 0.01 ? "Đã chạm hạn mức Ngọc hôm nay. Xem quảng cáo để mở thêm." : storeSec < Math.min(sec, CONFIG.OFFLINE_CAP) ? "Tàu mẹ đầy giữa chừng nên UFO đã nghỉ. Nhớ thu hoạch thường xuyên!" : "Chạm vào tàu mẹ để thu hoạch Ngọc về ví.";
+      n.textContent = storeSec < Math.min(sec, CONFIG.OFFLINE_CAP) ? "Tàu mẹ đã đầy kho nên ngừng đào. Thu hoạch ngay để đào tiếp!" : "Chạm vào tàu mẹ để thu hoạch Ngọc về ví.";
       $("#offAmount").append(n);
     }
     $("#offAd").textContent = "XEM QC · NHẬN X3 COIN";
@@ -1867,12 +1850,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   function closeOff(mult) {
     earn(pendingOff * mult, false);
-    const g = Math.min(gemRoom(), pendingGem);
-    if (g >= 0.01) {
-      S.store = Math.round((S.store + g) * 100) / 100;
-      S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
-      S.minedAll = Math.round(((S.minedAll || 0) + g) * 100) / 100;
-    }
     pendingOff = 0;
     pendingGem = 0;
     $("#offline").classList.remove("open");
@@ -1929,7 +1906,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       meta.className = "meta";
       const mult = document.createElement("span");
       mult.className = "mult";
-      mult.textContent = "Ngọc x" + m.mult;
+      mult.textContent = "coin x" + m.mult;
       const acts = document.createElement("div");
       acts.className = "acts";
       const b = document.createElement("button");
@@ -2034,6 +2011,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   });
   buildShop();
   function refreshShip() {
+    tickStore();
+    $("#shipRate").textContent = CONFIG.GEM_PER_HOUR;
     const left = storeLeft(), f = 1 - left / storeMs(), pct = Math.min(100, f * 100);
     if ($("#ship").classList.contains("open")) {
       $("#shipStore").textContent = fmtG(S.store);
@@ -2042,12 +2021,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       $("#shipLeftL").textContent = left <= 0 ? "Trạng thái" : "Đầy sau";
       $("#shipLeft").textContent = left <= 0 ? "ĐẦY · UFO đang nghỉ" : dur(left / 1e3);
       $("#harvest").disabled = S.store < 0.01 && left > 0;
-      const room = gemRoom();
-      $("#shipQuotaNote").hidden = room >= 0.01;
     }
   }
   let harvesting = false;
   async function harvest() {
+    tickStore();
     let g = S.store;
     if (harvesting || adBusy || g < 0.01 && !storeFull()) return;
     harvesting = true;
@@ -2059,12 +2037,18 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       toast("Xem hết quảng cáo để thu hoạch nhé.");
       return;
     }
+    tickStore();
     g = S.store;
     if (API() && g >= 0.01) {
       harvesting = true;
       $("#harvest").disabled = true;
       try {
-        const j = await api("harvest", { amount: g });
+        let j;
+        for (let k = 0; k < 8; k++) {
+          j = await api("harvest", { amount: g });
+          if (!j.retry) break;
+          await new Promise((z) => setTimeout(z, 2e3));
+        }
         if (!j.ok) {
           toast(j.message || "Không thu hoạch được, thử lại sau.");
           return;
@@ -2081,6 +2065,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     } else S.gems = Math.round((S.gems + g) * 100) / 100;
     S.gemsTotal += g;
     S.store = 0;
+    S.legStore = 0;
     S.harvestAt = NOW();
     fullWarned = false;
     notify("success");
@@ -2326,6 +2311,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1e3 || 0.016);
     last = now;
+    tickStore();
     if (!paused) update(dt);
     render();
     requestAnimationFrame(frame);
@@ -2387,5 +2373,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 21:14</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 21:26</div></body>
 </html>

@@ -16,7 +16,7 @@ const CFG = {
   GEM_PER_TON: 10000,
   FREE_DAILY_GEMS: 1,
   DAILY_GEM_ADS: 1e9, // không giới hạn số QC mỗi ngày
-  MIN_WITHDRAW_GEMS: 10000,
+  MIN_WITHDRAW_GEMS: 10000, GEM_PER_HOUR: 2, MAX_STORE_H: 24,
   WITHDRAW_FEE: 0.05,
   REF_QUALIFY_ADS: 10,
   REF_REWARDS: { 1: 10, 3: 20, 10: 70, 25: 150, 50: 250 },
@@ -139,7 +139,7 @@ export default {
         }
         case '/api/harvest': {
           const want = Math.max(0, Number(body.amount) || 0);
-          const credited = Math.min(r2(want), quota());
+          if ((u.adsTotal || 0) <= (u.hvAds || 0)) return json({ ok: false, retry: true, message: 'Chưa nhận được xác nhận quảng cáo, thử lại sau.' }); const now = Date.now(); const credited = Math.min(r2(want), r2(CFG.GEM_PER_HOUR * Math.min(CFG.MAX_STORE_H, (now - (u.hvAt || now - 3600000)) / 3600000) * 1.05 + (u.hvAt == null ? quota() : 0))); u.hvAt = now; u.hvAds = u.adsTotal || 0; dirty = true;
           if (credited > 0 || dirty) {
             u.gems = r2(u.gems + credited); u.hv = r2((u.hv || 0) + credited); u.dayGems = r2(u.dayGems + credited); u.earned = r2((u.earned || 0) + credited);
             await putUser(env, uid, u);
