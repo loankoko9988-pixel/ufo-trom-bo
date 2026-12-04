@@ -254,7 +254,7 @@ const CONFIG={
  MIN_WITHDRAW_GEMS:10000,      // rút tối thiểu 10.000 Ngọc = 1 TON
  WITHDRAW_FEE:.05,             // phí rút 5% (giữ lại, không trả)
  FREE_DAILY_GEMS:1,            // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
- STEAL_GEM_RATE:.03,            // Ngọc mỗi con = 0,03 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
+ STEAL_GEM_RATE:.015,            // Ngọc mỗi con = 0,015 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
  AD_TIMEOUT:75,                // giây: quảng cáo không phản hồi thì mở khoá lại các nút
   DAILY_GEM_ADS:1e9,            // không giới hạn số QC mỗi ngày (mỗi QC mở thêm hạn mức Ngọc)
  API_URL:'https://ufo-trom-bo.loankoko9988.workers.dev',                   // địa chỉ máy chủ Cloudflare Worker (vd 'https://ufo-trom-bo.xxx.workers.dev'). Trống = chạy offline, chưa rút được
@@ -498,7 +498,7 @@ function update(dt){t+=dt;turbo=Math.max(0,turbo-dt);shieldT=Math.max(0,shieldT-
   if(c.y<ufo.y+12){animals.splice(animals.indexOf(c),1);ufo.cargo.push(c.k);cargoVal+=valueOf(c.k);S.dst.steal++;burst(ufo.x,ufo.y,'#bfee9c',10);{const pot=Math.max(.01,Math.round(CONFIG.STEAL_GEM_RATE*Math.sqrt(c.k.val*valMul(S.lv.value))*curMap().mult*100)/100);rateWinG.push([performance.now(),pot]);cargoGem+=pot;float(ufo.x,ufo.y-26,'+1 '+c.k.name,'#c4ee9c',8)}ufo.target=null;
    ufo.mode=ufo.cargo.length>=capacity()?'return':'seek';refreshHUD()}}}
  else if(ufo.mode==='return'){const d=moveTo(SHIP.x,SHIP.y+52,dt);if(d<10){const n=ufo.cargo.length,v=cargoVal;earn(v);S.stolen+=n;ufo.cargo=[];cargoVal=0;
-   const g=storeFull()?0:Math.min(gemRoom(),Math.round(cargoGem*100)/100);cargoGem=0;if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100;S.minedAll=Math.round(((S.minedAll||0)+g)*100)/100;float(SHIP.x,SHIP.y+58,'+'+fmtG(g)+' Ngọc vào tàu mẹ','#9fe3f5',10);burst(SHIP.x,SHIP.y+20,'#9fe3f5',14)}else if(gemRoom()<.01&&!capWarned){capWarned=true;toast('Hết hạn mức Ngọc! Chạm thanh hạn mức để xem QC mở thêm.')}
+   const g=storeFull()?0:Math.min(gemRoom(),Math.round(cargoGem*100)/100);cargoGem=0;if(g>=.01){S.store=Math.round((S.store+g)*100)/100;S.dayGems=Math.round((S.dayGems+g)*100)/100;S.minedAll=Math.round(((S.minedAll||0)+g)*100)/100;float(SHIP.x,SHIP.y+58,'◆','#9fe3f5',14);burst(SHIP.x,SHIP.y+20,'#9fe3f5',14)}else if(gemRoom()<.01&&!capWarned){capWarned=true;toast('Hết hạn mức Ngọc! Chạm thanh hạn mức để xem QC mở thêm.')}
    burst(SHIP.x,SHIP.y+30,'#f0c975',26);float(SHIP.x,SHIP.y+42,'+'+fmt(v)+' coin','#f0c975',12);notify('success');
    S.deliveries++;if(S.deliveries%CONFIG.CRATE_EVERY===0&&!S.crate){S.crate=true;toast('Tàu mẹ thả thùng hàng! Bấm để mở.')}ufo.mode=storeFull()?'rest':'seek';if(ufo.mode==='rest'&&!fullWarned){fullWarned=true;toast('Tàu mẹ đã đầy Ngọc! UFO đang nghỉ. Chạm vào tàu mẹ để thu hoạch.')}
    refreshUI()}}

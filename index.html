@@ -288,8 +288,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     // phí rút 5% (giữ lại, không trả)
     FREE_DAILY_GEMS: 1,
     // Ngọc trộm được mỗi ngày KHÔNG cần QC (≈0,0001 TON). Đặt 0 để tuyệt đối không lỗ
-    STEAL_GEM_RATE: 0.03,
-    // Ngọc mỗi con = 0,03 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
+    STEAL_GEM_RATE: 0.015,
+    // Ngọc mỗi con = 0,015 × √(giá loài × Chợ đêm) × hệ số map (vẫn bị giới hạn bởi số QC đã xem)
     AD_TIMEOUT: 75,
     // giây: quảng cáo không phản hồi thì mở khoá lại các nút
     DAILY_GEM_ADS: 1e9,
@@ -1428,7 +1428,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           S.store = Math.round((S.store + g) * 100) / 100;
           S.dayGems = Math.round((S.dayGems + g) * 100) / 100;
           S.minedAll = Math.round(((S.minedAll || 0) + g) * 100) / 100;
-          float(SHIP.x, SHIP.y + 58, "+" + fmtG(g) + " Ngọc vào tàu mẹ", "#9fe3f5", 10);
+          float(SHIP.x, SHIP.y + 58, "◆", "#9fe3f5", 14);
           burst(SHIP.x, SHIP.y + 20, "#9fe3f5", 14);
         } else if (gemRoom() < 0.01 && !capWarned) {
           capWarned = true;
@@ -2434,5 +2434,5 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   window.ufoDebug = { state: () => __spreadProps(__spreadValues({}, S), { cargo: ufo.cargo.length, mode: ufo.mode, animals: animals.length, bullets: bullets.length }) };
 })();
 </script>
-<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:10</div></body>
+<div style="position:fixed;left:4px;bottom:2px;font-size:9px;opacity:.35;pointer-events:none;z-index:99">v12-04 22:21</div></body>
 </html>
